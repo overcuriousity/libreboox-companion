@@ -6,7 +6,7 @@
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
  <queries><package android:name="com.onyx.android.ksync"/><package android:name="com.onyx.android.note"/><package android:name="com.onyx"/><package android:name="dev.aragonite.powersync.client"/><package android:name="dev.aragonite.powersync"/><provider android:authorities="com.onyx.account.database.ContentProvider.KSyncAccountContentProvider;com.onyx.android.sdk.note.ContentProvider;com.onyx.content.database.ContentProvider"/></queries>
- <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/LibrebooxCompanionTheme">
+ <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/LibrebooxCompanionTheme">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <!-- Exported for `adb shell content call` only: every call() refuses a caller that is not the shell (uid 2000). -->
   <provider android:name=".ProvisioningProvider" android:authorities="dev.overcuriousity.libreboox.companion.provision" android:exported="true" tools:ignore="ExportedContentProvider" />
