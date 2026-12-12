@@ -96,6 +96,7 @@ final class PowerSyncCoordinator {
     }
     void prepare(String server, String code) {
         run(R.string.progress_checking, () -> {
+            ConflictCheck.require(context.getPackageManager());
             controller.nativeIO.requireKsyncAvailable();
             ConnectionState current = new ConnectionState(controller.status());
             if (current.screen != ConnectionState.Screen.SETUP) throw new UserError(R.string.error_connection_changed);
@@ -143,6 +144,7 @@ final class PowerSyncCoordinator {
     }
     void connect() {
         run(R.string.progress_enrolling, () -> {
+            ConflictCheck.require(context.getPackageManager());
             if (!Environment.isExternalStorageManager()) throw new UserError(R.string.error_grant_all_files_access_before_configuring_or);
             SetupFlow flow = new SetupFlow(new SetupFlow.Store() {
                 public JSONObject pending() throws Exception { return controller.state.read("pending-setup"); }

@@ -126,7 +126,7 @@ final class TransitionController {
   nativeIO.flags(accountRestored&&!suspend?before.getJSONObject("flags"):new JSONObject().put("notes","false").put("reader","false"));
   if(suspend){journal.remove("resumePending");journal.put("accountRestored",accountRestored);phase(journal,"suspended");}
   // The native return is done: only now is the enrollment given up on the server (best effort).
-  else{phase(journal,accountRestored?"restored":"needs_signin");ServerClient.revokeEnrollment(state.read("profile"),ServerClient::revoke);}}
+  else{phase(journal,accountRestored?"restored":"needs_signin");ServerClient.revokeEnrollmentFrom(()->state.read("profile"),ServerClient::revoke);}}
  // Temporary return for services only the previous server offers (BOOX Feedback).
  void suspend()throws Exception {
   storage();nativeIO.requireKsyncAvailable();
@@ -160,7 +160,7 @@ final class TransitionController {
   boolean settled=previous.optBoolean("loggedIn")?active.optBoolean("loggedIn")&&previous.getString("uid").equals(active.optString("uid")):true;
   journal.remove("intent");phase(journal,settled?"restored":"needs_signin");
   // Ending the suspension is the final Return: the server forgets this device (best effort).
-  ServerClient.revokeEnrollment(state.read("profile"),ServerClient::revoke);
+  ServerClient.revokeEnrollmentFrom(()->state.read("profile"),ServerClient::revoke);
  }
  // Endpoint updates change only the endpoint values of the connected custom cluster: no
  // switch, no sign-in, same cluster identity. Fails closed and rolls back on any mismatch.
