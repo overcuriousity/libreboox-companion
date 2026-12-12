@@ -69,7 +69,7 @@ public class ServerClientTest {
         ServerClient.revokeEnrollmentFrom(()->{throw new java.io.IOException("unreadable state");},(b,t)->calls.add(b));
         ServerClient.revokeEnrollmentFrom(()->{throw new IllegalStateException("corrupt");},(b,t)->calls.add(b));
         org.json.JSONObject p=new org.json.JSONObject().put("serverURL","https://quire.test").put("companionToken","tok");
-        ServerClient.revokeEnrollmentFrom(()->p,(b,t)->{throw new java.io.IOException("offline");});
+        ServerClient.revokeEnrollmentFrom(()->p,(b,t)->{throw new java.io.UncheckedIOException(new java.io.IOException("offline"));});
         ServerClient.revokeEnrollmentFrom(()->p,(b,t)->calls.add(b));
         assertEquals(java.util.List.of("https://quire.test"),calls);
     }
