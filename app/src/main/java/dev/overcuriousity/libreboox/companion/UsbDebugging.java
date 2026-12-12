@@ -34,8 +34,8 @@ final class UsbDebugging {
     }
 
     /**
-     * Acts only in the boot right after arming (armed + 1), or on BOOT_COMPLETED when the boot count
-     * is unknown; one attempt, then at most a notice. A flag from an older boot never switches adb
+     * Acts only in the boot right after arming (armed + 1); with an unknown boot count it never acts.
+     * One attempt, then at most a notice. A flag from an older boot never switches adb
      * off: by then the owner may have switched it on for a new session (Update, Undo).
      */
     static Outcome apply(Device d, boolean bootCompleted) throws Exception {
@@ -46,11 +46,10 @@ final class UsbDebugging {
             if (d.adbEnabled() == 0) { d.clearFlag(); return Outcome.OFF; }
             if (flag.optBoolean(NOTICE)) return Outcome.STILL_ON;
             int armed = flag.optInt("bootCount", -1), now = d.bootCount();
+            // Without both counts a stale flag cannot be told from a fresh one: notice only, never act.
             boolean known = armed >= 0 && now >= 0;
             if (known && now <= armed) return Outcome.WAITING_FOR_REBOOT;
-            boolean due = known ? now == armed + 1 : bootCompleted;
-            if (!known && !bootCompleted) return Outcome.WAITING_FOR_REBOOT;
-            if (due) {
+            if (known && now == armed + 1) {
                 try { d.disableAdb(); } catch (SecurityException missingGrant) { /* read back below */ }
                 if (d.adbEnabled() == 0) { d.clearFlag(); return Outcome.OFF; }
             }
@@ -66,7 +65,7 @@ final class UsbDebugging {
             if (flag == null || d.adbEnabled() == 0) return false;
             if (flag.optBoolean(NOTICE)) return true;
             int armed = flag.optInt("bootCount", -1), now = d.bootCount();
-            return armed >= 0 && now > armed;
+            return armed < 0 || now < 0 || now > armed;
         }
     }
 }

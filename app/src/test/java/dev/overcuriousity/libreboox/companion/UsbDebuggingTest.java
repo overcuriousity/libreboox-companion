@@ -40,10 +40,17 @@ public class UsbDebuggingTest {
         assertEquals(UsbDebugging.Outcome.OFF, UsbDebugging.apply(d, false));
         assertNull(d.flag);
     }
-    @Test public void unknown_boot_count_only_acts_on_boot_completed() throws Exception {
+    @Test public void unknown_boot_count_never_switches_adb_off() throws Exception {
+        // Without a boot count a stale flag cannot be told from a fresh one: only the notice.
         Fake d = new Fake(); d.bootCount = -1; UsbDebugging.arm(d);
-        assertEquals(UsbDebugging.Outcome.WAITING_FOR_REBOOT, UsbDebugging.apply(d, false));
-        assertEquals(UsbDebugging.Outcome.OFF, UsbDebugging.apply(d, true));
+        assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, false));
+        assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, true));
+        assertEquals(0, d.writes); assertEquals(1, d.adb); assertTrue(UsbDebugging.stillOn(d));
+    }
+    @Test public void unknown_current_boot_count_never_switches_adb_off() throws Exception {
+        Fake d = new Fake(); UsbDebugging.arm(d); d.bootCount = -1;
+        assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, true));
+        assertEquals(0, d.writes); assertTrue(UsbDebugging.stillOn(d));
     }
     @Test public void missing_permission_keeps_the_flag_and_says_still_on() throws Exception {
         Fake d = armedThenRebooted(); d.permitted = false;
