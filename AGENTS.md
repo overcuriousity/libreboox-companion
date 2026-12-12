@@ -22,6 +22,7 @@ https://github.com/overcuriousity/overcuriousity-dev-manifest/tree/v2026.11.3/ma
 
 - `JAVA_HOME=$HOME/.local/share/jdks/jdk-17.0.21.1+2 ANDROID_HOME=$HOME/Android/Sdk ./gradlew :app:testDebugUnitTest :app:lintDebug`
 - Release: `./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease`. Signing is read from `~/.local/share/libreboox-companion/signing/app.properties`; without that file the release variant is unsigned. Agents never create the key.
+- CI (`.github/workflows/ci.yml`) runs tests, lint and a debug build only. There is no release workflow: release signing stays on the owner's machine.
 
 ## Deviations
 
