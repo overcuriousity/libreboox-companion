@@ -5,7 +5,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -35,7 +34,6 @@ final class PowerSyncCoordinator {
     private Observer observer;
     ConnectionState connection;
     String message = "", statusError = "", endpointError = "";
-    JSONObject privacyStatus = new JSONObject();
     int progressResource;
     private String locale = "";
     String pendingServer = "", draftServer = "", draftCode = "";
@@ -77,8 +75,6 @@ final class PowerSyncCoordinator {
             needsFreshCode = pending != null && !hasDraft && connection.screen != ConnectionState.Screen.ENROLLED;
             pendingServer = pending == null ? "" : pending.optString("server");
         } catch (Exception e) { statusError = error(e); hasDraft = false; needsFreshCode = false; }
-        // The app's local firmware choice; never fails the status read.
-        try { privacyStatus = controller.privacy(); } catch (Exception e) { privacyStatus = new JSONObject(); if (statusError.isEmpty()) statusError = error(e); }
     }
     private void run(int progressId, Task task, boolean checkAfter) {
         if (busy()) return;
@@ -104,6 +100,7 @@ final class PowerSyncCoordinator {
             ConnectionState current = new ConnectionState(controller.status());
             if (current.screen != ConnectionState.Screen.SETUP) throw new UserError(R.string.error_connection_changed);
             String base = SafeURL.base(server);
+            EndpointProfile.requireOwnServer(base);
             String secret = code.trim();
             if (secret.isEmpty()) throw new UserError(R.string.error_enter_code);
             controller.state.write("pending-setup", new JSONObject().put("stage", "draft").put("server", base).put("code", secret));
@@ -220,29 +217,8 @@ final class PowerSyncCoordinator {
     void updateEndpoints() {
         run(R.string.progress_updating, () -> { message = controller.applyEndpointUpdate(); endpointChanges = 0; }, false);
     }
-    void setFirmware(boolean allowed) {
-        run(R.string.progress_updating, () -> { message = controller.setFirmwareAllowed(allowed); endpointChanges = 0; }, false);
-    }
     void recoveryStatus() {
         run(R.string.progress_checking_server, () -> { message = controller.recoveryStatus().optString("summary", text(R.string.recovery_status_default)); }, false);
-    }
-    void listAudio() {
-        run(R.string.progress_checking_server, () -> {
-            JSONArray items = controller.audioRecoveries();
-            if (items.length() == 0) message = text(R.string.audio_none);
-            else prompt = new Prompt("audio-list", items);
-        }, false);
-    }
-    void inspectAudio(String id) {
-        run(R.string.progress_checking, () -> {
-            AudioCacheRepair repair = controller.audioPacket(id);
-            String result = controller.inspectAudio(repair);
-            if ("repairable".equals(result)) prompt = new Prompt("audio-repair", repair);
-            else message = text("healthy".equals(result) ? R.string.audio_healthy : "missing".equals(result) ? R.string.audio_missing : R.string.audio_mismatch);
-        }, false);
-    }
-    void repairAudio(AudioCacheRepair repair) {
-        run(R.string.status_working, () -> { controller.repairAudio(repair); message = text(R.string.audio_recovered); }, false);
     }
     private String error(Exception e) {
         Throwable cause = e;

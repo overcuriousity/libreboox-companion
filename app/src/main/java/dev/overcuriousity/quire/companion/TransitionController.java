@@ -30,13 +30,14 @@ final class TransitionController {
   JSONObject profile=state.read("profile"),baseline=state.read("baseline");
   return NativeEndpointSchema.installedEntryMatches(installed,actual,profile==null?null:profile.optJSONObject("cluster"),baseline==null?null:baseline.optJSONObject("cluster"));
  }
+ private JSONObject baselineAccount()throws Exception {JSONObject b=state.read("baseline");return b==null?null:b.optJSONObject("account");}
  JSONObject status()throws Exception {
   JSONObject s=localStatus();nativeIO.requireKsyncAvailable();
   JSONObject c=nativeIO.read(NativeBridge.CLUSTER), a=nativeIO.account(), p=state.read("profile"), installed=state.read("installed-cluster");
   String selected=c.getString("curClusterId");JSONObject entry=c.getJSONObject("clusterMap").optJSONObject(selected);
   return s.put("available",true).put("clusterId",selected).put("accountLoggedIn",a.optBoolean("loggedIn"))
    .put("flags",nativeIO.flags()).put("identityMatches",p!=null&&a.optBoolean("loggedIn")&&p.getString("nativeUid").equals(a.optString("uid"))&&selected.equals(a.optString("clusterId"))&&p.getJSONObject("cluster").getString("clusterId").equals(selected))
-   .put("accountMatchesLibrary",p!=null&&(!a.optBoolean("loggedIn")||p.getString("nativeUid").equals(a.optString("uid"))))
+   .put("accountMatchesLibrary",p!=null&&Suspension.accountMatchesLibrary(p.getString("nativeUid"),baselineAccount(),a))
    .put("enrolledClusterSelected",p!=null&&p.getJSONObject("cluster").getString("clusterId").equals(selected))
    .put("configurationMatches",installedEntryMatches(installed,entry));
  }
@@ -58,8 +59,8 @@ final class TransitionController {
  }
  JSONObject enroll(String base,String code)throws Exception {nativeIO.requireKsyncAvailable();JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored").contains(journal.optString("phase")))throw new UserError(R.string.error_return_to_the_previous_server_before_enrolling);String install=state.installationId();String id=nativeIO.read(NativeBridge.SYSTEM).optString("deviceUniqueId","");if(id.isEmpty())id=android.provider.Settings.Secure.getString(context.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(id==null||id.isEmpty())throw new UserError(R.string.error_native_device_identity_unavailable);JSONObject originalAccount=nativeIO.account();JSONObject p=EndpointProfile.validate(base,ServerClient.redeem(base,code,install,id));p.put("enrollmentAccount",originalAccount).put("enrollmentReady",true);state.write("profile",p);return new JSONObject().put("serverURL",base).put("ready",true);}
  void connect()throws Exception {storage();nativeIO.requireKsyncAvailable();JSONObject profile=state.read("profile");if(profile==null)throw new UserError(R.string.error_enroll_this_device_first);JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored","suspended").contains(journal.optString("phase")))throw new UserError(R.string.error_a_transition_already_exists_use_return_to);boolean resumed=journal!=null&&"suspended".equals(journal.optString("phase"));JSONObject enrollmentAccount=profile.optJSONObject("enrollmentAccount");if(enrollmentAccount==null)throw new UserError(R.string.error_enroll_again_to_preserve_your_existing_boox);if(!NativeBridge.canonical(enrollmentAccount).equals(NativeBridge.canonical(nativeIO.account())))throw new UserError(R.string.error_your_boox_account_changed_after_enrollment_enroll);JSONObject current=nativeIO.read(NativeBridge.CLUSTER);String id=profile.getJSONObject("cluster").getString("clusterId");
-  // The installed entry carries the firmware override; the saved profile stays the server's.
-  JSONObject eff=EndpointProfile.effective(profile,privacy().optBoolean("firmware"));
+  // A copy: the installed entry and marker are exactly the server's validated profile.
+  JSONObject eff=new JSONObject(profile.toString());
   // While suspended, native sign-in can write its cached cluster list back, including the entry
   // PowerSync removed. Accept only that exact unselected definition; anything else stays an error.
   JSONObject stale=current.getJSONObject("clusterMap").optJSONObject(id);
@@ -124,8 +125,8 @@ final class TransitionController {
   // A suspension keeps the enrollment and never hands the library back to the previous cloud.
   nativeIO.flags(accountRestored&&!suspend?before.getJSONObject("flags"):new JSONObject().put("notes","false").put("reader","false"));
   if(suspend){journal.remove("resumePending");journal.put("accountRestored",accountRestored);phase(journal,"suspended");}
-  // The native return is done: only now does the plain Return drop the firmware choice.
-  else{updatePrivacy("firmware",false);phase(journal,accountRestored?"restored":"needs_signin");}}
+  // The native return is done: only now is the enrollment given up on the server (best effort).
+  else{phase(journal,accountRestored?"restored":"needs_signin");ServerClient.revokeEnrollment(state.read("profile"),ServerClient::revoke);}}
  // Temporary return for services only the previous server offers (BOOX Feedback).
  void suspend()throws Exception {
   storage();nativeIO.requireKsyncAvailable();
@@ -158,12 +159,12 @@ final class TransitionController {
   JSONObject previous=before.getJSONObject("account"),active=nativeIO.account();
   boolean settled=previous.optBoolean("loggedIn")?active.optBoolean("loggedIn")&&previous.getString("uid").equals(active.optString("uid")):true;
   journal.remove("intent");phase(journal,settled?"restored":"needs_signin");
-  updatePrivacy("firmware",false);
+  // Ending the suspension is the final Return: the server forgets this device (best effort).
+  ServerClient.revokeEnrollment(state.read("profile"),ServerClient::revoke);
  }
  // Endpoint updates change only the endpoint values of the connected custom cluster: no
  // switch, no sign-in, same cluster identity. Fails closed and rolls back on any mismatch.
- JSONObject endpointPlan()throws Exception {return endpointPlan(privacy().optBoolean("firmware"));}
- JSONObject endpointPlan(boolean firmwareAllowed)throws Exception {
+ JSONObject endpointPlan()throws Exception {
   storage();nativeIO.requireKsyncAvailable();JSONObject p=state.read("profile"),j=state.read("transition");
   if(p==null||j==null||!"active".equals(j.optString("phase")))throw new UserError(R.string.error_connect_to_your_enrolled_server_before_updating);
   JSONObject pending=state.read("endpoint-update");if(pending!=null&&!java.util.Set.of("applied","rolled_back").contains(pending.optString("phase")))throw new UserError(R.string.error_a_previous_endpoint_update_was_interrupted_inspect);
@@ -173,17 +174,17 @@ final class TransitionController {
   JSONObject entry=live.getJSONObject("clusterMap").optJSONObject(id),installed=state.read("installed-cluster");
   if(!installedEntryMatches(installed,entry))throw new UserError(R.string.error_custom_endpoint_changed_outside_powersync_inspect_before_2);
   JSONObject reply=ServerClient.endpoints(p.getString("serverURL"),p.getString("companionToken"));
-  if(!p.getString("nativeUid").equals(reply.getString("nativeUid")))throw new UserError(R.string.error_server_library_identity_differs);
-  JSONObject next=reply.getJSONObject("cluster");if(!id.equals(next.getString("clusterId"))||!id.equals(next.getString("lang")))throw new UserError(R.string.error_server_changed_the_cluster_identity_enroll_again);
-  JSONObject candidate=EndpointProfile.validate(p.getString("serverURL"),new JSONObject(p.toString()).put("cluster",next));
-  JSONObject effective=EndpointProfile.effective(candidate,firmwareAllowed);
+  // Same library and cluster identity, every endpoint on quire; settings refreshed from the reply.
+  JSONObject candidate=EndpointProfile.candidate(p,reply);
+  JSONObject effective=new JSONObject(candidate.toString());
   JSONObject baseline=state.read("baseline");JSONObject effectiveNext=NativeEndpointSchema.expectedEntry(effective.getJSONObject("cluster"),entry,baseline==null?null:baseline.optJSONObject("cluster"));
   JSONArray changes=new JSONArray();JSONObject updated=EndpointProfile.updatedEntry(entry,effectiveNext,changes);
   return new JSONObject().put("clusterId",id).put("changes",changes).put("entry",entry).put("updated",updated).put("profile",candidate).put("effective",effective);
  }
- String applyEndpointUpdate()throws Exception {return applyEndpointUpdate(privacy().optBoolean("firmware"));}
- String applyEndpointUpdate(boolean firmwareAllowed)throws Exception {
-  JSONObject plan=endpointPlan(firmwareAllowed);if(plan.getJSONArray("changes").length()==0)return context.getString(R.string.endpoints_current);
+ String applyEndpointUpdate()throws Exception {
+  JSONObject plan=endpointPlan();
+  // Settings are app-local (nothing native changes): a settings-only change is just saved.
+  if(plan.getJSONArray("changes").length()==0){JSONObject saved=state.read("profile"),next=plan.getJSONObject("profile");if(saved!=null&&!NativeConfig.canonical(saved.optJSONObject("settings")==null?new JSONObject():saved.getJSONObject("settings")).equals(NativeConfig.canonical(next.getJSONObject("settings"))))state.write("profile",saved.put("settings",next.getJSONObject("settings")));return context.getString(R.string.endpoints_current);}
   String id=plan.getString("clusterId");JSONObject profile=plan.getJSONObject("profile"),updated=plan.getJSONObject("updated");
   byte[] markerBytes=marker().isFile()?Files.readAllBytes(marker().toPath()):null;if(markerBytes==null||markerBytes.length>1048576)throw new UserError(R.string.error_native_server_marker_is_missing_or_too);
   JSONObject installedMarker=state.read("installed-marker");if(installedMarker==null||!installedMarker.getString("sha256").equals(NativeBridge.hex(java.security.MessageDigest.getInstance("SHA-256").digest(markerBytes))))throw new UserError(R.string.error_native_marker_changed_outside_powersync_inspect_before);
@@ -210,45 +211,6 @@ final class TransitionController {
   }
   int n=plan.getJSONArray("changes").length();return context.getResources().getQuantityString(R.plurals.endpoints_updated,n,n);
  }
- // The app's local settings: only the firmware choice. Keys left by 0.5.x (shop, blocker and resolver
- // state) are ignored on read and dropped with the next write.
- JSONObject privacy()throws Exception {JSONObject p=state.read("privacy");return new JSONObject().put("firmware",p!=null&&p.optBoolean("firmware"));}
- void savePrivacy(JSONObject p)throws Exception {state.write("privacy",p);}
- synchronized void updatePrivacy(String key,Object value)throws Exception {savePrivacy(privacy().put(key,value));}
- // Device only: the saved choice, then the journaled endpoint update with the data host override; a failed
- // update restores the saved choice.
- String setFirmwareAllowed(boolean allowed)throws Exception {String[] result={""};PrivacySwitch.setFirmware(allowed,new PrivacySwitch.Store(){public boolean get()throws Exception{return privacy().optBoolean("firmware");}public void set(boolean v)throws Exception{updatePrivacy("firmware",v);}},v->result[0]=applyEndpointUpdate(v));return result[0];}
  private void endpointPhase(JSONObject journal,String phase)throws Exception {journal.put("phase",phase).put("updatedAt",System.currentTimeMillis());state.write("endpoint-update",journal);}
  JSONObject recoveryStatus()throws Exception {JSONObject p=state.read("profile");if(p==null)throw new UserError(R.string.error_enroll_a_server_first);return ServerClient.status(p.getString("serverURL"),p.getString("companionToken"));}
- private JSONObject audioProfile()throws Exception {
-  storage();nativeIO.requireKsyncAvailable();JSONObject p=state.read("profile"),j=state.read("transition");
-  if(p==null||j==null||!"active".equals(j.optString("phase")))throw new UserError(R.string.error_connect_to_your_enrolled_server_before_recovering);
-  JSONObject a=nativeIO.account();
-  if(!a.optBoolean("loggedIn")||!p.getString("nativeUid").equals(a.optString("uid"))||!p.getJSONObject("cluster").getString("clusterId").equals(nativeIO.read(NativeBridge.CLUSTER).getString("curClusterId")))throw new UserError(R.string.error_native_account_or_selected_server_changed);
-  return p;
- }
- JSONArray audioRecoveries()throws Exception {
-  JSONObject p=audioProfile();JSONArray all=new JSONArray();String after="";
-  do {JSONObject reply=ServerClient.request(p.getString("serverURL")+"/api/v1/boox/device/audio-recovery?after="+after,"GET",null,p.getString("companionToken"));
-   if(!p.getString("nativeUid").equals(reply.getString("nativeUid")))throw new UserError(R.string.error_audio_library_identity_differs);
-   JSONArray items=reply.getJSONArray("items");for(int i=0;i<items.length();i++)all.put(items.getJSONObject(i));
-   String next=reply.getString("next");if(!next.isEmpty()){java.util.UUID.fromString(next);if(next.compareTo(after)<=0)throw new UserError(R.string.error_invalid_audio_recovery_cursor);}after=next;
-   if(all.length()>1000)throw new UserError(R.string.error_too_many_audio_repairs_review_this_library);
-  }while(!after.isEmpty());return all;
- }
- AudioCacheRepair audioPacket(String id)throws Exception {
-  java.util.UUID.fromString(id);JSONObject p=audioProfile();
-  AudioCacheRepair repair=new AudioCacheRepair(ServerClient.request(p.getString("serverURL")+"/api/v1/boox/device/audio-recovery?operation="+id,"GET",null,p.getString("companionToken"),24*1024*1024),p.getString("nativeUid"));
-  try(android.database.Cursor c=context.getContentResolver().query(android.net.Uri.parse("content://com.onyx.android.sdk.note.ContentProvider/NoteModel"),new String[]{"uniqueId"},"uniqueId=? AND userId=? AND type=1 AND status=1",new String[]{repair.document,repair.uid},null)){
-   if(c==null||c.getCount()!=1)throw new UserError(R.string.error_the_active_notebook_is_not_available_in);
-  }
-  return repair;
- }
- String inspectAudio(AudioCacheRepair repair)throws Exception {return repair.inspect(Environment.getExternalStorageDirectory().toPath());}
- void repairAudio(AudioCacheRepair selected)throws Exception {
-  AudioCacheRepair current=audioPacket(selected.operation);
-  if(!current.sha.equals(selected.sha)||!current.damagedSHA.equals(selected.damagedSHA))throw new UserError(R.string.error_server_repair_changed_review_it_again);
-  current.apply(Environment.getExternalStorageDirectory().toPath(),new File(context.getFilesDir(),"audio-recovery-backups").toPath());
- }
-
 }

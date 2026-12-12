@@ -15,7 +15,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** State-driven companion UI. Native operations live in the process-owned coordinator. */
@@ -107,7 +106,7 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
         boolean editing = "home".equals(page) && state.screen == ConnectionState.Screen.SETUP && !coordinator.hasDraft;
         if (editing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        String key = page + state.screen + state.snapshot.toString() + coordinator.busy() + coordinator.hasDraft + coordinator.needsFreshCode + coordinator.checking + coordinator.endpointChanges + coordinator.endpointError + coordinator.statusError + coordinator.privacyStatus.toString();
+        String key = page + state.screen + state.snapshot.toString() + coordinator.busy() + coordinator.hasDraft + coordinator.needsFreshCode + coordinator.checking + coordinator.endpointChanges + coordinator.endpointError + coordinator.statusError;
         if (!key.equals(rendered)) {
             rendered = key; content.removeAllViews();
             if (!"home".equals(page)) button(R.string.back_home, () -> navigate("home"));
@@ -194,15 +193,7 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
             button(R.string.suspend_for_feedback, () -> showPrompt(new PowerSyncCoordinator.Prompt("suspend", null)));
         }
         if (state.canRestore) returnButton(state);
-        if (state.screen == ConnectionState.Screen.CONNECTED) firmware();
         button(R.string.technical_details, () -> navigate("details"));
-    }
-    // The firmware switch needs a verified connection: it changes the installed data host. Local only.
-    private void firmware() {
-        boolean firmware = coordinator.privacyStatus.optBoolean("firmware");
-        text(R.string.firmware_switch);
-        text(firmware ? R.string.firmware_state_on : R.string.firmware_state_off);
-        button(firmware ? R.string.firmware_turn_off : R.string.firmware_turn_on, () -> showPrompt(new PowerSyncCoordinator.Prompt("firmware", !firmware)));
     }
     // An interrupted suspension is finished by the same guarded return.
     private void returnButton(ConnectionState state) {
@@ -221,7 +212,6 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
                 if (coordinator.checking) text(R.string.progress_checking_server);
                 if (!coordinator.endpointError.isEmpty()) text(coordinator.endpointError);
                 if (coordinator.endpointChanges > 0) button(R.string.update_available, () -> showPrompt(new PowerSyncCoordinator.Prompt("endpoints", null)));
-                button(R.string.button_recover_audio, coordinator::listAudio);
             }
             if (state.readerEnabled) button(R.string.button_restart_library, coordinator::restartLibrarySync);
             button(R.string.button_recovery_status, coordinator::recoveryStatus);
@@ -282,25 +272,6 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
                 .setPositiveButton(R.string.end_suspension, (d, w) -> { shownPrompt = null; coordinator.endSuspension(); });
             case "endpoints" -> builder.setTitle(R.string.update_available).setMessage(R.string.update_confirmation)
                 .setPositiveButton(R.string.action_update, (d, w) -> { shownPrompt = null; coordinator.updateEndpoints(); });
-            case "firmware" -> {
-                boolean target = (Boolean)prompt.data;
-                builder.setTitle(R.string.dialog_firmware_title)
-                    .setMessage(getString(R.string.dialog_firmware_message, getString(R.string.firmware_restart_needed)))
-                    .setPositiveButton(target ? R.string.firmware_turn_on : R.string.firmware_turn_off, (d, w) -> { shownPrompt = null; coordinator.setFirmware(target); });
-            }
-            case "audio-list" -> {
-                JSONArray items = (JSONArray)prompt.data;
-                String[] labels = new String[items.length()];
-                for (int i = 0; i < labels.length; i++) {
-                    JSONObject item = items.optJSONObject(i);
-                    labels[i] = getString(R.string.audio_label, item.optString("title"), item.optString("fileName"));
-                }
-                builder.setTitle(R.string.dialog_audio_choose_title).setItems(labels, (d, n) -> {
-                    shownPrompt = null; coordinator.inspectAudio(items.optJSONObject(n).optString("operationId"));
-                });
-            }
-            case "audio-repair" -> builder.setTitle(R.string.dialog_audio_recover_title).setMessage(R.string.dialog_audio_recover_message)
-                .setPositiveButton(R.string.action_recover, (d, w) -> { shownPrompt = null; coordinator.repairAudio((AudioCacheRepair)prompt.data); });
             default -> { shownPrompt = null; return; }
         }
         Runnable cancel = () -> { shownPrompt = null; if ("connect".equals(prompt.kind)) coordinator.cancelSetup(); };

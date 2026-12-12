@@ -54,4 +54,14 @@ public class ServerClientTest {
         assertEquals(0,ServerClient.readPrefix(failure,0).length);
         try{ServerClient.readPrefix(failure,1);fail();}catch(IOException expected){assertEquals("synthetic",expected.getMessage());}
     }
+    @Test public void return_revokes_the_enrollment_best_effort() throws Exception {
+        java.util.List<String> calls=new java.util.ArrayList<>();
+        ServerClient.revokeEnrollment(null,(b,t)->calls.add(b+" "+t));
+        ServerClient.revokeEnrollment(new org.json.JSONObject(),(b,t)->calls.add(b+" "+t));
+        assertEquals(0,calls.size());
+        org.json.JSONObject p=new org.json.JSONObject().put("serverURL","https://quire.test").put("companionToken","tok");
+        ServerClient.revokeEnrollment(p,(b,t)->calls.add(b+" "+t));
+        assertEquals(java.util.List.of("https://quire.test tok"),calls);
+        ServerClient.revokeEnrollment(p,(b,t)->{throw new IllegalStateException("offline");});
+    }
 }

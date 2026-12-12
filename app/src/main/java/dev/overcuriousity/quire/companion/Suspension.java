@@ -42,6 +42,19 @@ final class Suspension {
         return Resume.READY;
     }
 
+    /**
+     * Whether the signed-in native account may be connected to quire's library. quire's nativeUid is
+     * its own identity, never a BOOX uid, so a BOOX account qualifies only when it is the one that was
+     * signed in before connecting (previous: the baseline account); any other BOOX account is refused.
+     */
+    static boolean accountMatchesLibrary(String nativeUid, JSONObject previous, JSONObject active) {
+        if (active == null || !active.optBoolean("loggedIn")) return true;
+        String uid = active.optString("uid");
+        if (uid.isEmpty()) return false;
+        if (uid.equals(nativeUid)) return true;
+        return previous != null && previous.optBoolean("loggedIn") && uid.equals(previous.optString("uid"));
+    }
+
     static boolean syncObserved(JSONObject flags) {
         return flags != null && ("true".equals(flags.optString("notes")) || "true".equals(flags.optString("reader")));
     }

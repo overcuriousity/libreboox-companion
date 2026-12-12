@@ -69,4 +69,20 @@ public class SuspensionTest {
         assertTrue(Suspension.syncObserved(new JSONObject().put("notes", "false").put("reader", "true")));
         assertFalse(Suspension.syncObserved(null));
     }
+    // quire's nativeUid (q_...) is a fresh identity, never the owner's BOOX uid: during a suspension the
+    // owner signs back in to the BOOX account saved before connecting, and that must not block resuming.
+    @Test public void accountMatchesSignedOutOrThePreviousBooxAccount() throws Exception {
+        String quire = "q_00112233445566778899aabbccddeeff";
+        JSONObject previous = new JSONObject().put("loggedIn", true).put("uid", "boox-owner").put("clusterId", "en");
+        JSONObject signedOut = new JSONObject().put("loggedIn", false);
+        assertTrue(Suspension.accountMatchesLibrary(quire, previous, signedOut));
+        assertTrue(Suspension.accountMatchesLibrary(quire, previous, new JSONObject().put("loggedIn", true).put("uid", "boox-owner").put("clusterId", "en")));
+        assertTrue(Suspension.accountMatchesLibrary(quire, previous, new JSONObject().put("loggedIn", true).put("uid", quire)));
+        assertFalse(Suspension.accountMatchesLibrary(quire, previous, new JSONObject().put("loggedIn", true).put("uid", "someone-else").put("clusterId", "en")));
+        // Previously signed out: only signed out (or quire) qualifies; any BOOX account is someone new.
+        assertTrue(Suspension.accountMatchesLibrary(quire, signedOut, signedOut));
+        assertFalse(Suspension.accountMatchesLibrary(quire, signedOut, new JSONObject().put("loggedIn", true).put("uid", "boox-owner")));
+        assertFalse(Suspension.accountMatchesLibrary(quire, null, new JSONObject().put("loggedIn", true).put("uid", "boox-owner")));
+        assertFalse(Suspension.accountMatchesLibrary(quire, previous, new JSONObject().put("loggedIn", true).put("uid", "")));
+    }
 }
