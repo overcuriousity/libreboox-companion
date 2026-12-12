@@ -56,7 +56,7 @@ final class TransitionController {
   JSONObject actual=nativeIO.flags();
   if(!"true".equals(actual.optString("notes"))||!"true".equals(actual.optString("reader")))throw new UserError(R.string.error_sync_readback);
  }
- JSONObject enroll(String base,String code)throws Exception {nativeIO.requireKsyncAvailable();JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored").contains(journal.optString("phase")))throw new UserError(R.string.error_return_to_the_previous_server_before_enrolling);String install=state.installationId();String id=nativeIO.read(NativeBridge.SYSTEM).optString("deviceUniqueId","");if(id.isEmpty())id=android.provider.Settings.Secure.getString(context.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(id==null||id.isEmpty())throw new UserError(R.string.error_native_device_identity_unavailable);JSONObject originalAccount=nativeIO.account();String owner=originalAccount.optBoolean("loggedIn")?originalAccount.getString("uid"):"";JSONObject p=EndpointProfile.validate(base,ServerClient.redeem(base,code,install,id,owner));if(!owner.isEmpty()&&!owner.equals(p.getString("nativeUid")))throw new UserError(R.string.error_server_did_not_preserve_your_boox_library);p.put("enrollmentAccount",originalAccount).put("enrollmentReady",true);state.write("profile",p);return new JSONObject().put("serverURL",base).put("libraryId",p.getString("libraryId")).put("ready",true);}
+ JSONObject enroll(String base,String code)throws Exception {nativeIO.requireKsyncAvailable();JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored").contains(journal.optString("phase")))throw new UserError(R.string.error_return_to_the_previous_server_before_enrolling);String install=state.installationId();String id=nativeIO.read(NativeBridge.SYSTEM).optString("deviceUniqueId","");if(id.isEmpty())id=android.provider.Settings.Secure.getString(context.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(id==null||id.isEmpty())throw new UserError(R.string.error_native_device_identity_unavailable);JSONObject originalAccount=nativeIO.account();JSONObject p=EndpointProfile.validate(base,ServerClient.redeem(base,code,install,id));p.put("enrollmentAccount",originalAccount).put("enrollmentReady",true);state.write("profile",p);return new JSONObject().put("serverURL",base).put("ready",true);}
  void connect()throws Exception {storage();nativeIO.requireKsyncAvailable();JSONObject profile=state.read("profile");if(profile==null)throw new UserError(R.string.error_enroll_this_device_first);JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored","suspended").contains(journal.optString("phase")))throw new UserError(R.string.error_a_transition_already_exists_use_return_to);boolean resumed=journal!=null&&"suspended".equals(journal.optString("phase"));JSONObject enrollmentAccount=profile.optJSONObject("enrollmentAccount");if(enrollmentAccount==null)throw new UserError(R.string.error_enroll_again_to_preserve_your_existing_boox);if(!NativeBridge.canonical(enrollmentAccount).equals(NativeBridge.canonical(nativeIO.account())))throw new UserError(R.string.error_your_boox_account_changed_after_enrollment_enroll);JSONObject current=nativeIO.read(NativeBridge.CLUSTER);String id=profile.getJSONObject("cluster").getString("clusterId");
   // The installed entry carries the firmware override; the saved profile stays the server's.
   JSONObject eff=EndpointProfile.effective(profile,privacy().optBoolean("firmware"));
@@ -143,7 +143,7 @@ final class TransitionController {
   }
   JSONObject profile=state.read("profile");
   // Fail before any native change if this enrollment was revoked or replaced meanwhile.
-  try{ServerClient.request(profile.getString("serverURL")+"/api/v1/boox/device/status","GET",null,profile.getString("companionToken"));}
+  try{ServerClient.status(profile.getString("serverURL"),profile.getString("companionToken"));}
   catch(Exception e){throw new UserError(R.string.error_suspension_server_check);}
   profile.put("enrollmentAccount",nativeIO.account());state.write("profile",profile);
   connect();
@@ -172,8 +172,8 @@ final class TransitionController {
   JSONObject a=nativeIO.account();if(!a.optBoolean("loggedIn")||!p.getString("nativeUid").equals(a.optString("uid")))throw new UserError(R.string.error_native_account_differs_from_your_enrolled_library);
   JSONObject entry=live.getJSONObject("clusterMap").optJSONObject(id),installed=state.read("installed-cluster");
   if(!installedEntryMatches(installed,entry))throw new UserError(R.string.error_custom_endpoint_changed_outside_powersync_inspect_before_2);
-  JSONObject reply=ServerClient.request(p.getString("serverURL")+"/api/v1/boox/device/endpoints","GET",null,p.getString("companionToken"));
-  if(!p.getString("libraryId").equals(reply.getString("libraryId"))||!p.getString("nativeUid").equals(reply.getString("nativeUid")))throw new UserError(R.string.error_server_library_identity_differs);
+  JSONObject reply=ServerClient.endpoints(p.getString("serverURL"),p.getString("companionToken"));
+  if(!p.getString("nativeUid").equals(reply.getString("nativeUid")))throw new UserError(R.string.error_server_library_identity_differs);
   JSONObject next=reply.getJSONObject("cluster");if(!id.equals(next.getString("clusterId"))||!id.equals(next.getString("lang")))throw new UserError(R.string.error_server_changed_the_cluster_identity_enroll_again);
   JSONObject candidate=EndpointProfile.validate(p.getString("serverURL"),new JSONObject(p.toString()).put("cluster",next));
   JSONObject effective=EndpointProfile.effective(candidate,firmwareAllowed);
@@ -219,7 +219,7 @@ final class TransitionController {
  // update restores the saved choice.
  String setFirmwareAllowed(boolean allowed)throws Exception {String[] result={""};PrivacySwitch.setFirmware(allowed,new PrivacySwitch.Store(){public boolean get()throws Exception{return privacy().optBoolean("firmware");}public void set(boolean v)throws Exception{updatePrivacy("firmware",v);}},v->result[0]=applyEndpointUpdate(v));return result[0];}
  private void endpointPhase(JSONObject journal,String phase)throws Exception {journal.put("phase",phase).put("updatedAt",System.currentTimeMillis());state.write("endpoint-update",journal);}
- JSONObject recoveryStatus()throws Exception {JSONObject p=state.read("profile");if(p==null)throw new UserError(R.string.error_enroll_a_server_first);return ServerClient.request(p.getString("serverURL")+"/api/v1/boox/device/status","GET",null,p.getString("companionToken"));}
+ JSONObject recoveryStatus()throws Exception {JSONObject p=state.read("profile");if(p==null)throw new UserError(R.string.error_enroll_a_server_first);return ServerClient.status(p.getString("serverURL"),p.getString("companionToken"));}
  private JSONObject audioProfile()throws Exception {
   storage();nativeIO.requireKsyncAvailable();JSONObject p=state.read("profile"),j=state.read("transition");
   if(p==null||j==null||!"active".equals(j.optString("phase")))throw new UserError(R.string.error_connect_to_your_enrolled_server_before_recovering);

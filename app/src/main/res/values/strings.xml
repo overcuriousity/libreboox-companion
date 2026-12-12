@@ -143,15 +143,11 @@
     <string name="error_saved_account_outside_restoration_scope">Saved account outside restoration scope</string>
     <string name="error_saved_state_too_large">Saved state too large</string>
     <string name="error_server_changed_the_cluster_identity_enroll_again">Server changed the cluster identity; enroll again instead</string>
-    <string name="error_server_data_changed_or_recovery_is_unavailable">Server data changed or recovery is unavailable; refresh and review again</string>
-    <string name="error_server_did_not_preserve_your_boox_library">Server did not preserve your BOOX library identity; configuration has not changed</string>
     <string name="error_server_library_identity_differs">Server library identity differs</string>
     <string name="error_server_repair_changed_review_it_again">Server repair changed; review it again</string>
     <string name="error_server_reply_exceeds_limit">Server reply exceeds limit</string>
-    <string name="error_sign_in_to_your_boox_account_in">Sign in to your BOOX account in native Settings before connecting the first device. Your existing library identity is needed.</string>
     <string name="error_target_cluster_already_exists_inspect_instead_of">Target cluster already exists; inspect instead of overwriting</string>
     <string name="error_the_active_notebook_is_not_available_in">The active notebook is not available in this device’s library</string>
-    <string name="error_this_server_is_linked_to_a_different">This server is linked to a different BOOX account. Return to your previous server and use the matching library.</string>
     <string name="error_too_many_audio_repairs_review_this_library">Too many audio repairs; review this library on the server</string>
     <string name="error_unexpected_configuration_key">Unexpected configuration key</string>
     <string name="error_unexpected_native_account_cache_size">Unexpected native account cache size</string>

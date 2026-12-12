@@ -6,12 +6,28 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ServerClientTest {
-    @Test public void enrollmentKeepsASignedInIdentityAndNeedsNoBooxAccount() throws Exception {
-        org.json.JSONObject signedIn=ServerClient.enrollBody("CODE1234","inst","dev","Go103","uid_1");
-        assertEquals("uid_1",signedIn.getString("nativeUid"));assertTrue(signedIn.getBoolean("preserveNativeIdentity"));
-        org.json.JSONObject signedOut=ServerClient.enrollBody("CODE1234","inst","dev","Go103","");
-        assertEquals("",signedOut.getString("nativeUid"));assertFalse(signedOut.getBoolean("preserveNativeIdentity"));
-        assertEquals("CODE1234",signedOut.getString("code"));assertEquals("Go103",signedOut.getString("model"));
+    @Test public void enroll_body_has_exactly_four_fields() throws Exception {
+        org.json.JSONObject b=ServerClient.enrollBody("CODE1234","inst","dev","Go103");
+        assertEquals(4,b.length());
+        assertEquals("CODE1234",b.getString("code"));assertEquals("inst",b.getString("installationId"));
+        assertEquals("dev",b.getString("nativeDeviceId"));assertEquals("Go103",b.getString("model"));
+    }
+    @Test public void paths_use_companion_prefix() {
+        String base="https://quire.test";
+        assertEquals(base+"/api/v1/companion/enroll",ServerClient.url(base,"enroll"));
+        assertEquals(base+"/api/v1/companion/endpoints",ServerClient.url(base,"endpoints"));
+        assertEquals(base+"/api/v1/companion/status",ServerClient.url(base,"status"));
+        assertEquals(base+"/api/v1/companion/revoke",ServerClient.url(base,"revoke"));
+    }
+    @Test public void https_still_required() throws Exception {
+        for(String call:new String[]{"redeem","endpoints","status"}){
+            try{
+                if(call.equals("redeem"))ServerClient.redeem("http://quire.test","CODE","inst","dev");
+                else if(call.equals("endpoints"))ServerClient.endpoints("http://quire.test","t");
+                else ServerClient.status("http://quire.test","t");
+                fail(call);
+            }catch(UserError e){assertEquals(R.string.error_https_required,e.message);}
+        }
     }
     @Test public void boundedErrorPrefixLeavesTrailingBytesUnread() throws Exception {
         byte[] bytes=new byte[5000];for(int i=0;i<bytes.length;i++)bytes[i]=(byte)i;

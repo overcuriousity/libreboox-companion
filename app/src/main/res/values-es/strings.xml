@@ -141,15 +141,11 @@
     <string name="error_saved_account_outside_restoration_scope">La cuenta guardada está fuera del alcance de la restauración</string>
     <string name="error_saved_state_too_large">El estado guardado es demasiado grande</string>
     <string name="error_server_changed_the_cluster_identity_enroll_again">El servidor cambió la identidad del clúster; vuelve a registrar el dispositivo</string>
-    <string name="error_server_data_changed_or_recovery_is_unavailable">Los datos del servidor cambiaron o la recuperación no está disponible; actualiza y vuelve a revisar</string>
-    <string name="error_server_did_not_preserve_your_boox_library">El servidor no conservó la identidad de tu biblioteca BOOX; la configuración no cambió</string>
     <string name="error_server_library_identity_differs">La identidad de la biblioteca del servidor no coincide</string>
     <string name="error_server_repair_changed_review_it_again">La reparación del servidor cambió; vuelve a revisarla</string>
     <string name="error_server_reply_exceeds_limit">La respuesta del servidor supera el límite</string>
-    <string name="error_sign_in_to_your_boox_account_in">Inicia sesión en tu cuenta BOOX en los Ajustes nativos antes de conectar el primer dispositivo. Se necesita la identidad de tu biblioteca actual.</string>
     <string name="error_target_cluster_already_exists_inspect_instead_of">El clúster de destino ya existe; revísalo en lugar de sobrescribirlo</string>
     <string name="error_the_active_notebook_is_not_available_in">El cuaderno activo no está disponible en la biblioteca de este dispositivo</string>
-    <string name="error_this_server_is_linked_to_a_different">Este servidor está vinculado a otra cuenta BOOX. Vuelve a tu servidor anterior y usa la biblioteca correspondiente.</string>
     <string name="error_too_many_audio_repairs_review_this_library">Hay demasiadas reparaciones de audio; revisa esta biblioteca en el servidor</string>
     <string name="error_unexpected_configuration_key">Clave de configuración inesperada</string>
     <string name="error_unexpected_native_account_cache_size">Tamaño inesperado de la caché de cuentas nativa</string>
