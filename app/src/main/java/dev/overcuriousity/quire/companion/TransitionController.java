@@ -131,7 +131,15 @@ final class TransitionController {
   nativeIO.flags(accountRestored&&!suspend?before.getJSONObject("flags"):new JSONObject().put("notes","false").put("reader","false"));
   if(suspend){journal.remove("resumePending");journal.put("accountRestored",accountRestored);phase(journal,"suspended");}
   // The native return is done: only now is the enrollment given up on the server (best effort).
-  else{phase(journal,accountRestored?"restored":"needs_signin");ServerClient.revokeEnrollmentFrom(()->state.read("profile"),ServerClient::revoke);}}
+  else{phase(journal,accountRestored?"restored":"needs_signin");revokeAndNote(journal,()->state.read("profile"),ServerClient::revoke,j->state.write("transition",j));}}
+ interface JournalWriter { void write(JSONObject journal) throws Exception; }
+ /** Best effort revoke, then note its outcome in the journal so a failure is shown, never thrown. */
+ static void revokeAndNote(JSONObject journal,ServerClient.ProfileSource source,ServerClient.Revoker revoker,JournalWriter writer){
+  String outcome=ServerClient.revokeEnrollmentFrom(source,revoker);
+  try{journal.put("revoke",outcome);writer.write(journal);}catch(Exception ignored){}
+ }
+ /** The server was not told to forget this tablet: the owner must revoke it on quire. */
+ static boolean revokeFailed(JSONObject journal){return journal!=null&&"failed".equals(journal.optString("revoke"));}
  // Temporary return for services only the previous server offers (BOOX Feedback).
  void suspend()throws Exception {
   storage();nativeIO.requireKsyncAvailable();
@@ -165,7 +173,7 @@ final class TransitionController {
   boolean settled=previous.optBoolean("loggedIn")?active.optBoolean("loggedIn")&&previous.getString("uid").equals(active.optString("uid")):true;
   journal.remove("intent");phase(journal,settled?"restored":"needs_signin");
   // Ending the suspension is the final Return: the server forgets this device (best effort).
-  ServerClient.revokeEnrollmentFrom(()->state.read("profile"),ServerClient::revoke);
+  revokeAndNote(journal,()->state.read("profile"),ServerClient::revoke,j->state.write("transition",j));
  }
  // Endpoint updates change only the endpoint values of the connected custom cluster: no
  // switch, no sign-in, same cluster identity. Fails closed and rolls back on any mismatch.

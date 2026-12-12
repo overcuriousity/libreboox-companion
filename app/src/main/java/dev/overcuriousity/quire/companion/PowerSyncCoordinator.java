@@ -171,7 +171,7 @@ final class PowerSyncCoordinator {
             controller.restore(); controller.state.delete("pending-setup");
             // An interrupted suspension finished here is still a suspension.
             JSONObject journal = controller.state.read("transition");
-            message = text(journal != null && "suspended".equals(journal.optString("phase")) ? R.string.suspend_complete : R.string.restore_complete);
+            message = text(journal != null && "suspended".equals(journal.optString("phase")) ? R.string.suspend_complete : R.string.restore_complete) + revokeNotice(journal);
         }, false);
     }
     void suspend() {
@@ -187,8 +187,10 @@ final class PowerSyncCoordinator {
         }, true);
     }
     void endSuspension() {
-        run(R.string.progress_checking, () -> { controller.endSuspension(); message = text(R.string.suspension_ended); }, false);
+        run(R.string.progress_checking, () -> { controller.endSuspension(); message = text(R.string.suspension_ended) + revokeNotice(controller.state.read("transition")); }, false);
     }
+    // Return never fails on the server; a revoke it could not confirm is still said out loud.
+    private String revokeNotice(JSONObject journal) { return TransitionController.revokeFailed(journal) ? "\n\n" + text(R.string.revoke_failed) : ""; }
     void restartLibrarySync() {
         run(R.string.status_working, () -> { controller.restartLibrarySync(); message = text(R.string.library_restart_sent); }, false);
     }

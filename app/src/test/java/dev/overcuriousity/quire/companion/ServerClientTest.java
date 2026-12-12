@@ -73,4 +73,29 @@ public class ServerClientTest {
         ServerClient.revokeEnrollmentFrom(()->p,(b,t)->calls.add(b));
         assertEquals(java.util.List.of("https://quire.test"),calls);
     }
+    @Test public void revoke_outcome_is_reported() throws Exception {
+        org.json.JSONObject p=new org.json.JSONObject().put("serverURL","https://quire.test").put("companionToken","tok");
+        assertEquals("sent",ServerClient.revokeEnrollmentFrom(()->p,(b,t)->true));
+        assertEquals("failed",ServerClient.revokeEnrollmentFrom(()->p,(b,t)->false));
+        assertEquals("failed",ServerClient.revokeEnrollmentFrom(()->p,(b,t)->{throw new IllegalStateException("offline");}));
+        assertEquals("failed",ServerClient.revokeEnrollmentFrom(()->{throw new java.io.IOException("unreadable state");},(b,t)->true));
+        assertEquals("none",ServerClient.revokeEnrollmentFrom(()->null,(b,t)->true));
+        assertEquals("none",ServerClient.revokeEnrollmentFrom(org.json.JSONObject::new,(b,t)->true));
+    }
+    @Test public void unreachable_server_revoke_is_false_not_thrown() {
+        assertFalse(ServerClient.revoke("http://quire.test","tok"));
+    }
+    @Test public void revoke_outcome_is_journaled_after_return_and_never_throws() throws Exception {
+        org.json.JSONObject p=new org.json.JSONObject().put("serverURL","https://quire.test").put("companionToken","tok");
+        org.json.JSONObject journal=new org.json.JSONObject().put("phase","restored");
+        java.util.List<String> written=new java.util.ArrayList<>();
+        TransitionController.revokeAndNote(journal,()->p,(b,t)->false,j->written.add(j.getString("revoke")));
+        assertEquals("failed",journal.getString("revoke"));assertEquals(java.util.List.of("failed"),written);
+        assertTrue(TransitionController.revokeFailed(journal));
+        TransitionController.revokeAndNote(journal,()->p,(b,t)->true,j->{throw new java.io.IOException("disk");});
+        assertEquals("sent",journal.getString("revoke"));
+        assertFalse(TransitionController.revokeFailed(journal));
+        assertFalse(TransitionController.revokeFailed(null));
+        assertFalse(TransitionController.revokeFailed(new org.json.JSONObject().put("revoke","none")));
+    }
 }

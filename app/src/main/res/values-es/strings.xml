@@ -11,7 +11,7 @@
     <string name="action_connect">Conectar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="dialog_return_title">¿Volver al servidor anterior?</string>
-    <string name="dialog_return_message">Restaura la configuración nativa guardada. Funciona sin contactar con tu servidor personalizado. Es posible que aún tengas que iniciar sesión en la cuenta nativa.</string>
+    <string name="dialog_return_message">Restaura sin conexión la configuración nativa guardada y luego pide a quire que olvide esta tableta. Para volver a conectar hará falta un código de inscripción nuevo. Puede que aún sea necesario iniciar sesión en BOOX.</string>
     <string name="action_restore">Restaurar</string>
     <string name="recovery_status_default">Se recibió el estado del servidor; la aplicación nativa puede seguir sin verificar.</string>
     <string name="endpoints_current">Las direcciones ya coinciden con el servidor. No hay nada que actualizar.</string>
@@ -146,7 +146,8 @@
     <string name="error_fresh_code">El registro no terminó con una respuesta guardada. Crea un código nuevo en quire y vuelve a intentarlo; es posible que el anterior ya se haya usado.</string>
     <string name="connection_complete">Conectado. La sincronización de cuadernos y lectura está activada. La sincronización inicial puede tardar.</string>
     <string name="sync_enabled">La sincronización de cuadernos y lectura está activada.</string>
-    <string name="restore_complete">Configuración anterior restaurada. Comprueba el estado de la conexión; puede que aún sea necesario iniciar sesión en BOOX.</string>
+    <string name="restore_complete">Configuración anterior restaurada. Para volver a conectar con quire hará falta un código de inscripción nuevo. Puede que aún sea necesario iniciar sesión en BOOX.</string>
+    <string name="revoke_failed">quire no confirmó que olvidó esta tableta. Revócala en la página Devices de quire.</string>
     <string name="operation_failed">La operación no pudo completarse. Comprueba la conexión, actualiza el estado del dispositivo y revisa Solución de problemas antes de volver a intentarlo.</string>
     <string name="setup_heading">Conectar con quire</string>
     <string name="enrolled_heading">Listo para conectar</string>
@@ -171,7 +172,7 @@
     <string name="endpoint_interrupted">Se interrumpió una actualización de la configuración del servidor. Conserva los ajustes guardados y usa Solución de problemas para revisar la recuperación antes de activar la sincronización.</string>
     <string name="attention_explanation">Quire Companion no puede confirmar esta conexión. Actualiza el estado o revisa Solución de problemas. Si hay una configuración anterior guardada, puedes restaurarla aquí.</string>
     <string name="troubleshooting">Solución de problemas</string>
-    <string name="manage_explanation">Vuelve al servidor anterior guardado sin contactar con quire. Quire Companion restaura los ajustes guardados; puede que aún sea necesario iniciar sesión en BOOX.</string>
+    <string name="manage_explanation">Vuelve al servidor anterior guardado. Quire Companion restaura sin conexión los ajustes guardados y luego pide a quire que olvide esta tableta. Para volver a conectar hará falta un código de inscripción nuevo; puede que aún sea necesario iniciar sesión en BOOX.</string>
     <string name="technical_details">Detalles técnicos</string>
     <string name="check_updates">Buscar actualizaciones de configuración</string>
     <string name="sync_on">activada</string>

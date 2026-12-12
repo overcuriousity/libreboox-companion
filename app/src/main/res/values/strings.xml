@@ -13,7 +13,7 @@
     <string name="action_connect">Connect</string>
     <string name="action_cancel">Cancel</string>
     <string name="dialog_return_title">Return to previous server?</string>
-    <string name="dialog_return_message">Restore the saved native configuration. This works without contacting your custom server. Native sign-in may still be needed.</string>
+    <string name="dialog_return_message">Restores the saved native configuration offline, then tells quire to forget this tablet. Connecting again needs a new enrollment code. BOOX sign-in may still be needed.</string>
     <string name="action_restore">Restore</string>
     <string name="recovery_status_default">Server status received; native application may remain unverified.</string>
     <string name="endpoints_current">Endpoints already match the server. Nothing to update.</string>
@@ -147,7 +147,8 @@
     <string name="error_fresh_code">Enrollment did not finish with a saved response. Create a fresh code in quire and try again; the previous code may already have been used.</string>
     <string name="connection_complete">Connected. Notebook and reading sync are enabled. Initial synchronization may take time.</string>
     <string name="sync_enabled">Notebook and reading sync are enabled.</string>
-    <string name="restore_complete">Previous configuration restored. Check the connection status; BOOX sign-in may still be needed.</string>
+    <string name="restore_complete">Previous configuration restored. Connecting to quire again needs a new enrollment code. BOOX sign-in may still be needed.</string>
+    <string name="revoke_failed">quire did not confirm it forgot this tablet. Revoke it on quire\'s Devices page.</string>
     <string name="operation_failed">The operation could not finish. Check your connection, refresh the device status, and review Troubleshooting before trying again.</string>
     <string name="setup_heading">Connect to quire</string>
     <string name="enrolled_heading">Ready to connect</string>
@@ -172,7 +173,7 @@
     <string name="endpoint_interrupted">A server configuration update was interrupted. Keep the saved settings and use Troubleshooting to review recovery before enabling sync.</string>
     <string name="attention_explanation">Quire Companion cannot confirm this connection. Refresh the status or review Troubleshooting. If a previous configuration was saved, you can restore it here.</string>
     <string name="troubleshooting">Troubleshooting</string>
-    <string name="manage_explanation">Return to the saved previous server without contacting quire. Quire Companion restores its saved settings; BOOX sign-in may still be needed.</string>
+    <string name="manage_explanation">Return to the saved previous server. Quire Companion restores its saved settings offline, then tells quire to forget this tablet. Connecting again needs a new enrollment code; BOOX sign-in may still be needed.</string>
     <string name="technical_details">Technical details</string>
     <string name="check_updates">Check for configuration updates</string>
     <string name="sync_on">enabled</string>
