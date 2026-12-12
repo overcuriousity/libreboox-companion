@@ -8,6 +8,15 @@ offline. Derived from AragonitePowerSync (Apache-2.0); see `NOTICE`.
 libreboox is an independent project, not affiliated with or endorsed by Onyx
 International. BOOX is a trademark of Onyx International.
 
+## Setup
+
+The tablet is set up over USB from libreboox's web app (Devices, Set up tablet; Chromium over
+WebUSB, or `libreboox-setup.sh` with adb in other browsers). It installs this app, grants what it
+needs, enrolls it with libreboox and connects it, then switches USB debugging off after a restart.
+Nothing is typed on the tablet. Upload the release-signed APK to libreboox first (Integrations,
+Tablet apps); libreboox's guide has the signing commands. Entering libreboox's address and an
+enrollment code in the app still works as a fallback.
+
 Renamed from Quire Companion (2026-12-12); no old name is accepted anywhere.
 
 Requires Android 11 (API 30) or later.
