@@ -5,7 +5,12 @@ owner's self-hosted server, libreboox. It enrolls with the server using a single
 code, configures the stock sync service, and restores the previous configuration
 offline. Derived from AragonitePowerSync (Apache-2.0); see `NOTICE`.
 
-Relibrebooxs Android 11 (API 30) or later.
+libreboox is an independent project, not affiliated with or endorsed by Onyx
+International. BOOX is a trademark of Onyx International.
+
+Renamed from Quire Companion (2026-12-12); no old name is accepted anywhere.
+
+Requires Android 11 (API 30) or later.
 
 Build and test (JDK 17):
 

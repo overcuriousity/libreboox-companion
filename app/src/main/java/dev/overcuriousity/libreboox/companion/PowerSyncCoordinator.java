@@ -155,7 +155,7 @@ final class PowerSyncCoordinator {
                 public void enroll(String server, String code) throws Exception { controller.enroll(server, code); }
                 public void connect() throws Exception { controller.connect(); }
             });
-            try { flow.confirm(); } catch (SetupFlow.FreshCodeRelibrebooxd e) { throw new UserError(R.string.error_fresh_code); }
+            try { flow.confirm(); } catch (SetupFlow.FreshCodeRequired e) { throw new UserError(R.string.error_fresh_code); }
             message = text(R.string.connection_complete);
         }, true);
     }

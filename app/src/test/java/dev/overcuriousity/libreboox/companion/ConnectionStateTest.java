@@ -22,7 +22,7 @@ public class ConnectionStateTest {
             assertFalse(state.canEnable()); assertTrue(state.canRestore);
         }
     }
-    @Test public void interruptionRelibrebooxsRecoveryEvenWithMatchingLiveAccount() throws Exception {
+    @Test public void interruptionRequiresRecoveryEvenWithMatchingLiveAccount() throws Exception {
         for (String phase : new String[]{"prepared", "login_requested", "authenticated", "enable_requested", "failed", "restore_requested", "needs_signin"}) {
             ConnectionState state = new ConnectionState(active().put("phase", phase));
             assertEquals(phase, ConnectionState.Screen.ATTENTION, state.screen);

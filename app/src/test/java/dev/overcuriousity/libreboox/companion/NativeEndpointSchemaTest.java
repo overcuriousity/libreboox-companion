@@ -63,7 +63,7 @@ public class NativeEndpointSchemaTest {
         assertTrue(NativeEndpointSchema.installedEntryMatches(installed,legacyEntry(),entry(),baseline(false)));
         assertTrue(NativeEndpointSchema.installedEntryMatches(entry(),entry(),null,null));
     }
-    @Test public void firmwareUpgradeRelibrebooxsLegacyProofAndExactEnrolledHost() throws Exception {
+    @Test public void firmwareUpgradeRequiresLegacyProofAndExactEnrolledHost() throws Exception {
         for(JSONObject base:new JSONObject[]{baseline(true),new JSONObject(),null})
             assertFalse(NativeEndpointSchema.installedEntryMatches(legacyEntry(),entry(),entry(),base));
         assertFalse(NativeEndpointSchema.installedEntryMatches(legacyEntry(),entry(),null,baseline(false)));

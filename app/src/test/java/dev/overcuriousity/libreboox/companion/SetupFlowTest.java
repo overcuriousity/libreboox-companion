@@ -37,10 +37,10 @@ public class SetupFlowTest {
         f.pending = new JSONObject().put("stage", "redeeming").put("server", "https://example.test");
         f.flow().confirm(); assertEquals(0, f.redemptions); assertEquals(1, f.connections);
     }
-    @Test public void lostResponseRelibrebooxsFreshCodeEvenAfterRestart() throws Exception {
+    @Test public void lostResponseRequiresFreshCodeEvenAfterRestart() throws Exception {
         Fixture f = new Fixture(); f.loseResponse = true;
         try { f.flow().confirm(); fail(); } catch (IOException expected) {}
-        try { f.flow().confirm(); fail(); } catch (SetupFlow.FreshCodeRelibrebooxd expected) {}
+        try { f.flow().confirm(); fail(); } catch (SetupFlow.FreshCodeRequired expected) {}
         assertEquals(1, f.redemptions); assertEquals(0, f.connections); assertFalse(f.pending.has("code"));
     }
     @Test public void savedEnrollmentSurvivesPreflightFailure() throws Exception {
@@ -51,7 +51,7 @@ public class SetupFlowTest {
     }
     @Test public void cancelOrMissingDraftCannotRedeem() throws Exception {
         Fixture f = new Fixture(); f.clear();
-        try { f.flow().confirm(); fail(); } catch (SetupFlow.FreshCodeRelibrebooxd expected) {}
+        try { f.flow().confirm(); fail(); } catch (SetupFlow.FreshCodeRequired expected) {}
         assertEquals(0, f.redemptions); assertEquals(0, f.connections);
     }
 }
