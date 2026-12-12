@@ -22,7 +22,7 @@ https://github.com/overcuriousity/overcuriousity-dev-manifest/tree/v2026.11.3/ma
 ## Commands
 
 - `JAVA_HOME=$HOME/.local/share/jdks/jdk-17.0.21.1+2 ANDROID_HOME=$HOME/Android/Sdk ./gradlew :app:testDebugUnitTest :app:lintDebug`
-- Release: `scripts/release.sh VERSION [--publish]` (POSIX sh; VERSION must be `versionName`; runs `:app:testReleaseUnitTest :app:lintRelease :app:assembleRelease`, refuses an unsigned APK, `apksigner verify --print-certs`, writes `dist/`, prints libreboox's `companion.lock`). Signing is read from `~/.local/share/libreboox-companion/signing/app.properties`; without that file the release variant is unsigned and the script stops. Agents never create the key and never run `--publish`.
+- Release: `scripts/release.sh VERSION [--publish]` (POSIX sh; VERSION must be `versionName`; runs `:app:testReleaseUnitTest :app:lintRelease :app:assembleRelease`, refuses an unsigned APK, `apksigner verify --print-certs`, package and version via `aapt2` (required), writes `dist/`; `--publish` needs main == origin/main, a signed-in gh and no existing tag, and lets `gh release create --target HEAD` make the tag, prints libreboox's `companion.lock`). Signing is read from `~/.local/share/libreboox-companion/signing/app.properties`; without that file the release variant is unsigned and the script stops. Agents never create the key and never run `--publish`.
 - The APK is distributed only inside libreboox's release bundles: libreboox's `companion.lock` pins this repository's GitHub release asset (version, URL, SHA-256, certificate SHA-256).
 - CI (`.github/workflows/ci.yml`) runs tests, lint and a debug build only. There is no release workflow: release signing stays on the owner's machine.
 - `shellcheck scripts/release.sh`

@@ -38,7 +38,7 @@ signing key, on a clean `main` whose `versionName` in `app/build.gradle.kts` is 
 (with a higher `versionCode`):
 
     scripts/release.sh VERSION             # build, test, lint, verify the signature; dist/ only
-    scripts/release.sh VERSION --publish   # the same, then tag vVERSION, push the tag, GitHub release
+    scripts/release.sh VERSION --publish   # main pushed first; the same, then the GitHub release (gh creates tag vVERSION)
 
 It refuses an unsigned build, runs `apksigner verify --print-certs`, writes
 `dist/libreboox-companion-VERSION.apk` with its SHA-256 and certificate SHA-256, and prints the

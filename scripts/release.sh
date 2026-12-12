@@ -6,8 +6,9 @@
 # VERSION must equal versionName in app/build.gradle.kts. The release signing key stays on this
 # machine: Gradle reads ~/.local/share/libreboox-companion/signing/app.properties, and an unsigned
 # build is refused. Without --publish nothing leaves the machine: the APK, its SHA-256 and its
-# certificate SHA-256 land in dist/. With --publish the tag vVERSION is pushed and a GitHub release
-# with the APK is created. Last, it prints the companion.lock for the libreboox repository.
+# certificate SHA-256 land in dist/. With --publish (main must equal origin/main) gh creates the
+# GitHub release with the APK and its tag vVERSION at HEAD. Last, it prints the companion.lock for
+# the libreboox repository.
 #
 # Overridable: JAVA_HOME, ANDROID_HOME, BUILD_TOOLS (default: newest under $ANDROID_HOME/build-tools),
 # GRADLE_FLAGS (for example --offline). Never calls sudo.
@@ -51,12 +52,20 @@ if [ -z "${BUILD_TOOLS:-}" ]; then
   BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)
 fi
 [ -x "${BUILD_TOOLS:-}/apksigner" ] || die "no apksigner in BUILD_TOOLS=${BUILD_TOOLS:-} (set ANDROID_HOME or BUILD_TOOLS)."
+# aapt2 reads package and version from the built APK; without it nothing checks them.
+[ -x "$BUILD_TOOLS/aapt2" ] || die "no aapt2 in BUILD_TOOLS=$BUILD_TOOLS; it checks the APK's package and version."
 
+head=$(git rev-parse HEAD)
 if [ "$publish" = 1 ]; then
-  command -v gh >/dev/null 2>&1 || die "--publish needs gh, signed in."
+  command -v gh >/dev/null 2>&1 || die "--publish needs gh."
+  gh auth status >/dev/null 2>&1 || die "--publish needs gh signed in (gh auth login)."
+  git fetch -q origin || die "git fetch origin failed."
+  [ "$head" = "$(git rev-parse origin/main)" ] || die "HEAD is not origin/main: push main first."
   if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-    die "the tag v$version exists already; bump versionName and versionCode."
+    die "the tag v$version exists already here; bump versionName and versionCode."
   fi
+  remote_tag=$(git ls-remote --tags origin "refs/tags/v$version") || die "git ls-remote origin failed."
+  [ -z "$remote_tag" ] || die "the tag v$version exists already on origin; bump versionName and versionCode."
 fi
 
 out=app/build/outputs/apk/release
@@ -77,13 +86,11 @@ cert=$(printf '%s\n' "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest:
 [ -n "$cert" ] || die "apksigner printed no signer certificate for $apk."
 signers=$(printf '%s\n' "$certs" | grep -c '^Signer #[0-9]* certificate SHA-256 digest:' || true)
 [ "$signers" = 1 ] || die "$apk has $signers signers; libreboox expects exactly one."
-if [ -x "$BUILD_TOOLS/aapt2" ]; then
-  badging=$("$BUILD_TOOLS/aapt2" dump badging "$apk" | head -n 1)
-  case "$badging" in
-    *"name='dev.overcuriousity.libreboox.companion'"*"versionCode='$code'"*"versionName='$version'"*) ;;
-    *) die "the APK does not say package dev.overcuriousity.libreboox.companion, version $version ($code): $badging" ;;
-  esac
-fi
+badging=$("$BUILD_TOOLS/aapt2" dump badging "$apk" | head -n 1) || die "aapt2 dump badging cannot read $apk."
+case "$badging" in
+  *"name='dev.overcuriousity.libreboox.companion'"*"versionCode='$code'"*"versionName='$version'"*) ;;
+  *) die "the APK does not say package dev.overcuriousity.libreboox.companion, version $version ($code): $badging" ;;
+esac
 
 mkdir -p dist
 file=libreboox-companion-$version.apk
@@ -104,9 +111,13 @@ if [ "$publish" = 1 ]; then
     printf 'libreboox Companion %s.\n' "$version" >"$notes"
   fi
   printf '\nSHA-256 %s, signing certificate SHA-256 %s.\n' "$sha" "$cert" >>"$notes"
-  git tag "v$version"
-  git push origin "v$version"
-  gh release create "v$version" "dist/$file" --repo "$repo" --title "v$version" --notes-file "$notes"
+  # gh creates the tag at the commit that was built, on GitHub; nothing is pushed from here.
+  if ! gh release create "v$version" "dist/$file" --repo "$repo" --target "$head" --title "v$version" --notes-file "$notes"; then
+    echo "release.sh: gh release create failed. Once the cause is fixed, resume with:" >&2
+    echo "  gh release create v$version dist/$file --repo $repo --target $head --title v$version --notes-file $notes" >&2
+    exit 1
+  fi
+  git fetch -q origin "refs/tags/v$version:refs/tags/v$version" || echo "Note: could not fetch the new tag v$version; run git fetch --tags." >&2
   echo "Published $url"
 else
   echo "Not published (no --publish): the url below exists only after scripts/release.sh $version --publish."
