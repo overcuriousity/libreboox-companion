@@ -45,7 +45,7 @@ public final class ProvisioningProvider extends ContentProvider {
             public JSONObject readRecord() throws Exception { return state.read("setup-record"); }
             public void writeRecord(JSONObject value) throws Exception { state.write("setup-record", value); }
             public void armUsbDebuggingOff() throws Exception { UsbDebugging.arm(UsbDebuggingSwitch.device(context, state)); }
-            public void disarmUsbDebuggingOff() { state.delete("usb-debugging-off"); }
+            public void disarmUsbDebuggingOff() throws Exception { UsbDebugging.disarm(UsbDebuggingSwitch.device(context, state)); }
             public String reason(Exception e) {
                 for (Throwable cause = e; cause != null; cause = cause.getCause()) {
                     if (cause instanceof UserError) {

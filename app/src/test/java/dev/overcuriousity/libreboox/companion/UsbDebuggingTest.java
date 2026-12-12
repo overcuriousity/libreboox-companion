@@ -61,4 +61,37 @@ public class UsbDebuggingTest {
         d.bootCount++; assertTrue(UsbDebugging.stillOn(d));
         d.adb = 0; assertFalse(UsbDebugging.stillOn(d));
     }
+    @Test public void manual_off_after_still_on_clears_the_notice() throws Exception {
+        Fake d = armedThenRebooted(); d.permitted = false;
+        assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, true));
+        d.adb = 0; d.bootCount++;
+        assertEquals(UsbDebugging.Outcome.OFF, UsbDebugging.apply(d, true));
+        assertNull(d.flag); assertFalse(UsbDebugging.stillOn(d));
+    }
+    @Test public void missing_grant_but_adb_already_off_is_off() throws Exception {
+        Fake d = armedThenRebooted(); d.permitted = false; d.adb = 0;
+        assertEquals(UsbDebugging.Outcome.OFF, UsbDebugging.apply(d, true));
+        assertNull(d.flag);
+    }
+    @Test public void stale_flag_never_turns_adb_off_in_a_later_session() throws Exception {
+        // Armed at boot 7; a week later (boot 12) an Update reinstalls and the process starts.
+        Fake d = new Fake(); UsbDebugging.arm(d); d.bootCount = 12;
+        UsbDebugging.apply(d, false);
+        assertEquals(0, d.writes); assertEquals(1, d.adb);
+        UsbDebugging.apply(d, true); d.bootCount++; UsbDebugging.apply(d, false);
+        assertEquals(0, d.writes); assertEquals(1, d.adb);
+        assertTrue(UsbDebugging.stillOn(d));
+    }
+    @Test public void one_attempt_only_in_the_boot_after_arming() throws Exception {
+        // Failed at boot 8 (no grant); later in boot 8 an Update grants it and restarts the process.
+        Fake d = armedThenRebooted(); d.permitted = false;
+        assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, true));
+        d.permitted = true; int before = d.writes;
+        assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, false));
+        assertEquals(before, d.writes); assertEquals(1, d.adb);
+    }
+    @Test public void disarm_clears() throws Exception {
+        Fake d = new Fake(); UsbDebugging.arm(d); UsbDebugging.disarm(d);
+        assertNull(d.flag);
+    }
 }

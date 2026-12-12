@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
 import org.json.JSONObject;
 
@@ -32,7 +33,7 @@ final class Provisioning {
     }
     private final IntSupplier callerUid;
     private final Device device;
-    private volatile String state = "idle";
+    private final AtomicReference<String> state = new AtomicReference<>("idle");
 
     Provisioning(IntSupplier callerUid, Device device) { this.callerUid = callerUid; this.device = device; }
 
@@ -63,16 +64,17 @@ final class Provisioning {
         if (secret.isEmpty()) return refuse("missing-code");
         String phase = device.connectionPhase();
         if (phase != null && !"restored".equals(phase)) return refuse("connected-already").with("phase", phase);
-        if ("running".equals(state)) return refuse("busy");
-        state = "running";
-        if (!device.start(base, secret, failure -> state = failure == null ? "connected" : "failed:" + device.reason(failure))) {
-            state = "idle";
+        String previous = state.get();
+        // Only the caller that moves the state to running may start; a loser changes nothing.
+        if ("running".equals(previous) || !state.compareAndSet(previous, "running")) return refuse("busy");
+        if (!device.start(base, secret, failure -> state.set(failure == null ? "connected" : "failed:" + device.reason(failure)))) {
+            state.compareAndSet("running", previous);
             return refuse("busy");
         }
         return ok("started");
     }
     private String status() throws Exception {
-        String current = state;
+        String current = state.get();
         if (!"idle".equals(current)) return current;
         return "active".equals(device.connectionPhase()) ? "connected" : "idle";
     }
@@ -85,7 +87,11 @@ final class Provisioning {
     private Result recordPut(String record) throws Exception {
         if (record == null) return refuse("bad-record");
         if (record.getBytes(StandardCharsets.UTF_8).length > RECORD_LIMIT) return refuse("record-too-large");
-        try { new JSONObject(record); } catch (org.json.JSONException e) { return refuse("bad-record"); }
+        try {
+            // Android's org.json stops after the first value: refuse anything after the object.
+            org.json.JSONTokener tokens = new org.json.JSONTokener(record);
+            if (!(tokens.nextValue() instanceof JSONObject) || tokens.nextClean() != 0) return refuse("bad-record");
+        } catch (org.json.JSONException e) { return refuse("bad-record"); }
         // Kept as the exact text the installer sent, so it comes back byte for byte.
         device.writeRecord(new JSONObject().put("json", record));
         return ok("true");

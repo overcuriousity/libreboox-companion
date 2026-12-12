@@ -13,8 +13,8 @@ import static org.junit.Assert.*;
 public class ProvisioningTest {
     private static final int SHELL = 2000, APP = 10123;
     /** Records every touch so a refused caller can be shown to have changed (and read) nothing. */
-    private static final class Fake implements Provisioning.Device {
-        final List<String> touched = new ArrayList<>();
+    private static class Fake implements Provisioning.Device {
+        final List<String> touched = java.util.Collections.synchronizedList(new ArrayList<>());
         String phase;
         JSONObject record;
         boolean armed, busy;
@@ -137,6 +137,8 @@ public class ProvisioningTest {
         assertEquals("bad-record", p.call("record-put", extras("record", "not json")).get("reason"));
         assertEquals("bad-record", p.call("record-put", extras("record", "[1,2]")).get("reason"));
         assertEquals("bad-record", p.call("record-put", extras()).get("reason"));
+        assertEquals("bad-record", p.call("record-put", extras("record", "{} junk")).get("reason"));
+        assertEquals("bad-record", p.call("record-put", extras("record", "{\"a\":1}{\"b\":2}")).get("reason"));
         String big = "{\"a\":\"" + "x".repeat(65536) + "\"}";
         assertEquals("record-too-large", p.call("record-put", extras("record", big)).get("reason"));
         assertNull(device.record);
@@ -158,5 +160,34 @@ public class ProvisioningTest {
     @Test public void unknown_method_from_the_shell_is_a_reason() {
         Map<String, String> r = as(SHELL, new Fake()).call("nope", extras());
         assertEquals("false", r.get("ok")); assertEquals("unknown-method", r.get("reason"));
+    }
+    @Test public void record_put_allows_trailing_whitespace() {
+        assertEquals("true", as(SHELL, new Fake()).call("record-put", extras("record", "{\"a\":1}\n")).get("ok"));
+    }
+    @Test public void concurrent_provisions_start_once() throws Exception {
+        for (int round = 0; round < 50; round++) {
+            java.util.concurrent.atomic.AtomicInteger starts = new java.util.concurrent.atomic.AtomicInteger();
+            Provisioning.Device device = new Fake() {
+                @Override public boolean start(String base, String code, Provisioning.Done d) { starts.incrementAndGet(); return true; }
+            };
+            Provisioning p = as(SHELL, (Fake)device);
+            int n = 8; java.util.concurrent.CyclicBarrier barrier = new java.util.concurrent.CyclicBarrier(n);
+            List<Thread> threads = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                Thread t = new Thread(() -> {
+                    try { barrier.await(); } catch (Exception e) { throw new RuntimeException(e); }
+                    p.call("provision", extras("url", "https://libreboox.example", "code", "ABCDEF"));
+                });
+                threads.add(t); t.start();
+            }
+            for (Thread t : threads) t.join();
+            assertEquals(1, starts.get());
+            assertEquals("running", p.call("status", extras()).get("state"));
+        }
+    }
+    @Test public void losing_a_start_restores_the_previous_state() {
+        Fake device = new Fake(); device.busy = true; Provisioning p = as(SHELL, device);
+        assertEquals("busy", p.call("provision", extras("url", "https://libreboox.example", "code", "ABCDEF")).get("reason"));
+        assertEquals("idle", p.call("status", extras()).get("state"));
     }
 }
