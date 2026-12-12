@@ -1,12 +1,12 @@
 import java.util.Properties
 plugins { id("com.android.application") }
-val signingFile = File(System.getProperty("user.home"), ".local/share/quire-companion/signing/app.properties")
+val signingFile = File(System.getProperty("user.home"), ".local/share/libreboox-companion/signing/app.properties")
 val signingProps = Properties().apply { if(signingFile.exists()) signingFile.inputStream().use { load(it) } }
 android {
- namespace = "dev.overcuriousity.quire.companion"
+ namespace = "dev.overcuriousity.libreboox.companion"
  compileSdk = 35
  testBuildType = "release"
- defaultConfig { applicationId = "dev.overcuriousity.quire.companion"; minSdk = 30; targetSdk = 35; versionCode = 1; versionName = "0.1.0"; testInstrumentationRunner = "dev.overcuriousity.quire.companion.NativeReadCompatibilityTest" }
+ defaultConfig { applicationId = "dev.overcuriousity.libreboox.companion"; minSdk = 30; targetSdk = 35; versionCode = 1; versionName = "0.1.0"; testInstrumentationRunner = "dev.overcuriousity.libreboox.companion.NativeReadCompatibilityTest" }
  // Per-app language (Android Settings → App languages) lists every values-<locale> folder.
  androidResources { generateLocaleConfig = true }
  // New user-facing text belongs in strings.xml, and every language must cover every string.

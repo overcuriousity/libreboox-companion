@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Quire Companion is an Android app (Java, Android Views) that points a BOOX tablet's vendor-cloud settings at the owner's self-hosted server quire. It is derived from AragonitePowerSync.
+libreboox Companion is an Android app (Java, Android Views) that points a BOOX tablet's vendor-cloud settings at the owner's self-hosted server libreboox. It is derived from AragonitePowerSync.
 
 ## Rules
 
@@ -15,13 +15,13 @@ https://github.com/overcuriousity/overcuriousity-dev-manifest/tree/v2026.11.3/ma
 
 ## Layout
 
-- `app/` the single Gradle module `:app`; package `dev.overcuriousity.quire.companion`.
+- `app/` the single Gradle module `:app`; package `dev.overcuriousity.libreboox.companion`.
 - `app/src/main/res/values/strings.xml` source strings; every other `values-<locale>` folder must cover every string (lint enforces it).
 
 ## Commands
 
 - `JAVA_HOME=$HOME/.local/share/jdks/jdk-17.0.21.1+2 ANDROID_HOME=$HOME/Android/Sdk ./gradlew :app:testDebugUnitTest :app:lintDebug`
-- Release: `./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease`. Signing is read from `~/.local/share/quire-companion/signing/app.properties`; without that file the release variant is unsigned. Agents never create the key.
+- Release: `./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease`. Signing is read from `~/.local/share/libreboox-companion/signing/app.properties`; without that file the release variant is unsigned. Agents never create the key.
 
 ## Deviations
 

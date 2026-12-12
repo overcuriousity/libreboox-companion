@@ -1,40 +1,40 @@
 {
   "account": {
-    "account": "device-0123456789abcdef0123456789abcdef@quire.invalid",
+    "account": "device-0123456789abcdef0123456789abcdef@libreboox.invalid",
     "code": "LOGIN_CODE_PLACEHOLDER"
   },
   "cluster": {
     "clusterHost": {
-      "onyxCloudDataHostBaseUrl": "https://quire.test/sink/data",
-      "onyxContentHostBaseUrl": "https://quire.test",
-      "onyxCouchbaseWSSHost": "wss://quire.test/replicate",
-      "onyxHostBaseUrl": "https://quire.test",
-      "onyxLogHostBaseUrl": "https://quire.test/sink/log",
-      "onyxMaterialHostBaseUrl": "https://quire.test/templates/hub",
-      "onyxMessageReplicator": "wss://quire.test/replicate",
-      "onyxSend2BooxHostBaseUrl": "https://quire.test",
-      "shopBookUrl": "https://quire.test/sink/shop"
+      "onyxCloudDataHostBaseUrl": "https://libreboox.test/sink/data",
+      "onyxContentHostBaseUrl": "https://libreboox.test",
+      "onyxCouchbaseWSSHost": "wss://libreboox.test/replicate",
+      "onyxHostBaseUrl": "https://libreboox.test",
+      "onyxLogHostBaseUrl": "https://libreboox.test/sink/log",
+      "onyxMaterialHostBaseUrl": "https://libreboox.test/templates/hub",
+      "onyxMessageReplicator": "wss://libreboox.test/replicate",
+      "onyxSend2BooxHostBaseUrl": "https://libreboox.test",
+      "shopBookUrl": "https://libreboox.test/sink/shop"
     },
-    "clusterId": "quire_0011223344556677",
+    "clusterId": "libreboox_0011223344556677",
     "couchbase": {
-      "onyxCouchbaseWSSHost": "wss://quire.test/replicate"
+      "onyxCouchbaseWSSHost": "wss://libreboox.test/replicate"
     },
-    "lang": "quire_0011223344556677",
+    "lang": "libreboox_0011223344556677",
     "messageCouchbase": {
-      "onyxCouchbaseWSSHost": "wss://quire.test/replicate"
+      "onyxCouchbaseWSSHost": "wss://libreboox.test/replicate"
     },
-    "name": "quire",
+    "name": "libreboox",
     "ossConfig": {
-      "ossAIBucket": "quire-00112233445566778899aabbccddeeff",
-      "ossAIEndPoint": "https://quire.test",
-      "ossDeprecatedBucket": "quire-00112233445566778899aabbccddeeff",
-      "ossDeprecatedEndPoint": "https://quire.test",
-      "ossLogBucket": "quire-00112233445566778899aabbccddeeff",
-      "ossLogEndpoint": "https://quire.test",
-      "ossNoteBucket": "quire-00112233445566778899aabbccddeeff",
-      "ossNoteEndPoint": "https://quire.test",
-      "ossTestBucket": "quire-00112233445566778899aabbccddeeff",
-      "ossTestEndpoint": "https://quire.test"
+      "ossAIBucket": "libreboox-00112233445566778899aabbccddeeff",
+      "ossAIEndPoint": "https://libreboox.test",
+      "ossDeprecatedBucket": "libreboox-00112233445566778899aabbccddeeff",
+      "ossDeprecatedEndPoint": "https://libreboox.test",
+      "ossLogBucket": "libreboox-00112233445566778899aabbccddeeff",
+      "ossLogEndpoint": "https://libreboox.test",
+      "ossNoteBucket": "libreboox-00112233445566778899aabbccddeeff",
+      "ossNoteEndPoint": "https://libreboox.test",
+      "ossTestBucket": "libreboox-00112233445566778899aabbccddeeff",
+      "ossTestEndpoint": "https://libreboox.test"
     },
     "region": "self-hosted"
   },
@@ -42,7 +42,7 @@
   "deviceId": "0123456789abcdef0123456789abcdef",
   "nativeUid": "q_00112233445566778899aabbccddeeff",
   "settings": {
-    "captivePortal": "https://quire.test/generate_204",
+    "captivePortal": "https://libreboox.test/generate_204",
     "ntp": [
       "ptbtime1.ptb.de",
       "ptbtime2.ptb.de",

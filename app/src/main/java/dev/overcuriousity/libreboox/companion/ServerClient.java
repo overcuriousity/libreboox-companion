@@ -1,0 +1,28 @@
+package dev.overcuriousity.libreboox.companion;
+import org.json.*;import java.io.*;import java.net.*;import java.nio.charset.StandardCharsets;
+final class ServerClient {
+ // Bounded error-body prefix without InputStream.readNBytes (Android 13+).
+ static byte[] readPrefix(InputStream in,int limit)throws IOException {
+  if(limit<0)throw new IllegalArgumentException("negative limit");
+  ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[Math.min(4096,limit)];
+  while(out.size()<limit){int n=in.read(buffer,0,Math.min(buffer.length,limit-out.size()));if(n<0)break;
+   if(n==0){int value=in.read();if(value<0)break;out.write(value);}else out.write(buffer,0,n);}
+  return out.toByteArray();
+ }
+ static String url(String base,String route){return base+"/api/v1/companion/"+route;}
+ static JSONObject redeem(String base,String code,String installation,String nativeDevice)throws Exception {return request(url(base,"enroll"),"POST",enrollBody(code,installation,nativeDevice,android.os.Build.MODEL),null);}
+ static JSONObject enrollBody(String code,String installation,String nativeDevice,String model)throws JSONException {return new JSONObject().put("code",code).put("installationId",installation).put("nativeDeviceId",nativeDevice).put("model",model);}
+ static JSONObject endpoints(String base,String token)throws Exception {return request(url(base,"endpoints"),"GET",null,token);}
+ static JSONObject status(String base,String token)throws Exception {return request(url(base,"status"),"GET",null,token);}
+ // Best effort: the server forgets this device; a failure here must not block going back.
+ static boolean revoke(String base,String token){try{request(url(base,"revoke"),"POST",null,token);return true;}catch(Exception ignored){return false;}}
+ interface Revoker { boolean revoke(String base,String token); }
+ // After Return: tell the enrolled server to forget this device. Never fails the Return.
+ interface ProfileSource { JSONObject read() throws Exception; }
+ static String revokeEnrollment(JSONObject profile,Revoker revoker){return revokeEnrollmentFrom(()->profile,revoker);}
+ /** Best effort: nothing in reading the profile or revoking may surface after the Return finished.
+  *  Returns "sent", "failed" (the server may still hold a live credential) or "none" (nothing enrolled). */
+ static String revokeEnrollmentFrom(ProfileSource source,Revoker revoker){try{JSONObject profile=source.read();if(profile==null)return "none";String base=profile.optString("serverURL"),token=profile.optString("companionToken");if(base.isEmpty()||token.isEmpty())return "none";return revoker.revoke(base,token)?"sent":"failed";}catch(Exception ignored){return "failed";}}
+ static JSONObject request(String url,String method,JSONObject body,String token)throws Exception {return request(url,method,body,token,262144);}
+ static JSONObject request(String url,String method,JSONObject body,String token,int limit)throws Exception {HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();if(!"https".equals(c.getURL().getProtocol()))throw new UserError(R.string.error_https_required);c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(false);c.setRequestMethod(method);if(token!=null)c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Accept-Language",java.util.Locale.getDefault().toLanguageTag());try{if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}}int status=c.getResponseCode();if(status<200||status>=300)throw new UserError(R.string.error_server_http_status,status);try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>limit)throw new UserError(R.string.error_server_reply_exceeds_limit);out.write(b,0,n);}return out.size()==0?new JSONObject():new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}}finally{c.disconnect();}}
+}
