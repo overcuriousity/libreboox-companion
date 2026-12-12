@@ -16,10 +16,15 @@ final class ConflictCheck {
         return null;
     }
 
+    // A disabled but still installed PowerSync blocks too, on purpose: it can be re-enabled at any time.
     static Set<String> installed(PackageManager pm) {
         Set<String> found = new HashSet<>();
         for (String name : CONFLICTING) {
-            try { pm.getPackageInfo(name, 0); found.add(name); }
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 33) pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0));
+                else pm.getPackageInfo(name, 0);
+                found.add(name);
+            }
             catch (PackageManager.NameNotFoundException notInstalled) { }
         }
         return found;

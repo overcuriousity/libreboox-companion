@@ -2,7 +2,12 @@ package dev.overcuriousity.quire.companion;
 import android.content.Context;import android.os.Environment;import android.util.AtomicFile;import android.util.Base64;import org.json.*;import java.io.*;import java.nio.file.*;import java.nio.charset.StandardCharsets;
 final class TransitionController {
  final NativeBridge nativeIO;final PrivateState state;final Context context;
- TransitionController(Context c){context=c.getApplicationContext();nativeIO=new NativeBridge(context);state=new PrivateState(context);}
+ interface Guard { void check() throws Exception; }
+ /** Refuses while the old PowerSync app is installed; a seam so tests need no PackageManager. */
+ Guard conflictGuard;
+ TransitionController(Context c){context=c.getApplicationContext();nativeIO=new NativeBridge(context);state=new PrivateState(context);conflictGuard=()->ConflictCheck.require(context.getPackageManager());}
+ /** Tests only: no Android; every gated method must refuse (or not) before touching anything else. */
+ TransitionController(Guard guard){context=null;nativeIO=null;state=null;conflictGuard=guard;}
  private File marker(){return new File(Environment.getExternalStorageDirectory(),"onyx_test_server");}
  private void storage()throws IOException {if(!Environment.isExternalStorageManager())throw new UserError(R.string.error_grant_all_files_access_before_configuring_or);}
  interface Progress { void update(int message); }
@@ -41,7 +46,7 @@ final class TransitionController {
    .put("enrolledClusterSelected",p!=null&&p.getJSONObject("cluster").getString("clusterId").equals(selected))
    .put("configurationMatches",installedEntryMatches(installed,entry));
  }
- void enableSync()throws Exception {
+ void enableSync()throws Exception {conflictGuard.check();
   storage();ConnectionState current=new ConnectionState(status());
   if(current.screen!=ConnectionState.Screen.CONNECTED)throw new UserError(R.string.error_connection_changed);
   progress.update(R.string.progress_enabling);enableFlags();
@@ -57,8 +62,8 @@ final class TransitionController {
   JSONObject actual=nativeIO.flags();
   if(!"true".equals(actual.optString("notes"))||!"true".equals(actual.optString("reader")))throw new UserError(R.string.error_sync_readback);
  }
- JSONObject enroll(String base,String code)throws Exception {nativeIO.requireKsyncAvailable();JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored").contains(journal.optString("phase")))throw new UserError(R.string.error_return_to_the_previous_server_before_enrolling);String install=state.installationId();String id=nativeIO.read(NativeBridge.SYSTEM).optString("deviceUniqueId","");if(id.isEmpty())id=android.provider.Settings.Secure.getString(context.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(id==null||id.isEmpty())throw new UserError(R.string.error_native_device_identity_unavailable);JSONObject originalAccount=nativeIO.account();JSONObject p=EndpointProfile.validate(base,ServerClient.redeem(base,code,install,id));p.put("enrollmentAccount",originalAccount).put("enrollmentReady",true);state.write("profile",p);return new JSONObject().put("serverURL",base).put("ready",true);}
- void connect()throws Exception {storage();nativeIO.requireKsyncAvailable();JSONObject profile=state.read("profile");if(profile==null)throw new UserError(R.string.error_enroll_this_device_first);JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored","suspended").contains(journal.optString("phase")))throw new UserError(R.string.error_a_transition_already_exists_use_return_to);boolean resumed=journal!=null&&"suspended".equals(journal.optString("phase"));JSONObject enrollmentAccount=profile.optJSONObject("enrollmentAccount");if(enrollmentAccount==null)throw new UserError(R.string.error_enroll_again_to_preserve_your_existing_boox);if(!NativeBridge.canonical(enrollmentAccount).equals(NativeBridge.canonical(nativeIO.account())))throw new UserError(R.string.error_your_boox_account_changed_after_enrollment_enroll);JSONObject current=nativeIO.read(NativeBridge.CLUSTER);String id=profile.getJSONObject("cluster").getString("clusterId");
+ JSONObject enroll(String base,String code)throws Exception {conflictGuard.check();nativeIO.requireKsyncAvailable();JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored").contains(journal.optString("phase")))throw new UserError(R.string.error_return_to_the_previous_server_before_enrolling);String install=state.installationId();String id=nativeIO.read(NativeBridge.SYSTEM).optString("deviceUniqueId","");if(id.isEmpty())id=android.provider.Settings.Secure.getString(context.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(id==null||id.isEmpty())throw new UserError(R.string.error_native_device_identity_unavailable);JSONObject originalAccount=nativeIO.account();JSONObject p=EndpointProfile.validate(base,ServerClient.redeem(base,code,install,id));p.put("enrollmentAccount",originalAccount).put("enrollmentReady",true);state.write("profile",p);return new JSONObject().put("serverURL",base).put("ready",true);}
+ void connect()throws Exception {conflictGuard.check();storage();nativeIO.requireKsyncAvailable();JSONObject profile=state.read("profile");if(profile==null)throw new UserError(R.string.error_enroll_this_device_first);JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored","suspended").contains(journal.optString("phase")))throw new UserError(R.string.error_a_transition_already_exists_use_return_to);boolean resumed=journal!=null&&"suspended".equals(journal.optString("phase"));JSONObject enrollmentAccount=profile.optJSONObject("enrollmentAccount");if(enrollmentAccount==null)throw new UserError(R.string.error_enroll_again_to_preserve_your_existing_boox);if(!NativeBridge.canonical(enrollmentAccount).equals(NativeBridge.canonical(nativeIO.account())))throw new UserError(R.string.error_your_boox_account_changed_after_enrollment_enroll);JSONObject current=nativeIO.read(NativeBridge.CLUSTER);String id=profile.getJSONObject("cluster").getString("clusterId");
   // A copy: the installed entry and marker are exactly the server's validated profile.
   JSONObject eff=new JSONObject(profile.toString());
   // While suspended, native sign-in can write its cached cluster list back, including the entry
@@ -68,7 +73,7 @@ final class TransitionController {
   byte[] markerBytes=marker().exists()?Files.readAllBytes(marker().toPath()):null;if(markerBytes!=null&&markerBytes.length>1048576)throw new UserError(R.string.error_native_server_marker_exceeds_bound);JSONArray markers=markerBytes==null||markerBytes.length==0?new JSONArray():new JSONArray(new String(markerBytes,StandardCharsets.UTF_8));for(int i=0;i<markers.length();i++)if(id.equals(markers.getJSONObject(i).optString("serverId")))throw new UserError(R.string.error_marker_already_contains_this_cluster);progress.update(R.string.progress_saving);JSONArray catalog=nativeIO.catalog();JSONObject liveFlags=nativeIO.flags();boolean observed=resumed&&Suspension.syncObserved(liveFlags);JSONObject before=new JSONObject().put("cluster",current).put("flags",Suspension.baselineFlags(journal,liveFlags)).put("account",nativeIO.account()).put("accountCache",new NativeAccountBackup(nativeIO).capture(profile.getString("nativeUid"))).put("fingerprint",nativeIO.fingerprint()).put("catalog",catalog).put("catalogFiles",nativeIO.catalogFiles(catalog)).put("marker",markerBytes==null?JSONObject.NULL:Base64.encodeToString(markerBytes,Base64.NO_WRAP));state.write("baseline",before);journal=new JSONObject().put("phase","prepared").put("clusterId",id).put("nativeUid",profile.getString("nativeUid"));if(resumed)journal.put("resumedFromSuspension",true).put("resumePending",true).put("onyxSyncObservedDuringSuspension",observed);state.write("transition",journal);profile.put("enrollmentReady",false);state.write("profile",profile);
   try{phase(journal,"pause_requested");nativeIO.flags(new JSONObject().put("notes","false").put("reader","false"));phase(journal,"paused");JSONObject map=nativeIO.read(NativeBridge.CLUSTER);JSONObject writtenEntry=eff.getJSONObject("cluster");map.getJSONObject("clusterMap").put(id,writtenEntry);if(map.has("clusterMapSize"))map.put("clusterMapSize",map.getJSONObject("clusterMap").length());state.write("installed-cluster",writtenEntry);phase(journal,"configure_requested");nativeIO.write(NativeBridge.CLUSTER,map);markers.put(EndpointProfile.marker(eff));byte[] installedBytes=markers.toString().getBytes(StandardCharsets.UTF_8);state.write("installed-marker",new JSONObject().put("sha256",NativeBridge.hex(java.security.MessageDigest.getInstance("SHA-256").digest(installedBytes))));writeMarker(installedBytes);phase(journal,"configured");phase(journal,"refresh_requested");if(!nativeIO.updateClusters()){if(!RefreshFallback.writtenEntryKept(writtenEntry,nativeIO.read(NativeBridge.CLUSTER),id,current.getString("curClusterId")))throw new UserError(R.string.error_native_refresh_unavailable);journal.put("refresh",RefreshFallback.NOTE);}JSONObject refreshedDefinition=nativeIO.read(NativeBridge.CLUSTER).getJSONObject("clusterMap").getJSONObject(id);if(!NativeEndpointSchema.hostsMatch(writtenEntry.getJSONObject("clusterHost"),refreshedDefinition.getJSONObject("clusterHost"),before.getJSONObject("cluster")))throw new UserError(R.string.error_native_refresh_replaced_the_enrolled_endpoints);state.write("installed-cluster",refreshedDefinition);phase(journal,"refreshed");phase(journal,"switch_requested");nativeIO.switchCluster(id);phase(journal,"switched");finishConnection(before,profile,journal);}catch(Exception e){journal.put("failure","Transition interrupted; baseline preserved");phase(journal,"failed");throw e;}}
  // Continue an interrupted switch from its original baseline; never recapture it.
- void resumeConnection()throws Exception {
+ void resumeConnection()throws Exception {conflictGuard.check();
   storage();nativeIO.requireKsyncAvailable();
   JSONObject status=status();
   if(!ConnectionRecovery.canResume(status))throw new UserError(R.string.error_connection_changed);
@@ -134,7 +139,7 @@ final class TransitionController {
   restore(true);
  }
  /** Reconnect with the saved enrollment. Returns whether previous-cloud sync was seen enabled meanwhile. */
- boolean resumeFromSuspension()throws Exception {
+ boolean resumeFromSuspension()throws Exception {conflictGuard.check();
   storage();nativeIO.requireKsyncAvailable();
   switch(Suspension.resume(status())) {
    case READY -> {}
@@ -181,7 +186,7 @@ final class TransitionController {
   JSONArray changes=new JSONArray();JSONObject updated=EndpointProfile.updatedEntry(entry,effectiveNext,changes);
   return new JSONObject().put("clusterId",id).put("changes",changes).put("entry",entry).put("updated",updated).put("profile",candidate).put("effective",effective);
  }
- String applyEndpointUpdate()throws Exception {
+ String applyEndpointUpdate()throws Exception {conflictGuard.check();
   JSONObject plan=endpointPlan();
   // Settings are app-local (nothing native changes): a settings-only change is just saved.
   if(plan.getJSONArray("changes").length()==0){JSONObject saved=state.read("profile"),next=plan.getJSONObject("profile");if(saved!=null&&!NativeConfig.canonical(saved.optJSONObject("settings")==null?new JSONObject():saved.getJSONObject("settings")).equals(NativeConfig.canonical(next.getJSONObject("settings"))))state.write("profile",saved.put("settings",next.getJSONObject("settings")));return context.getString(R.string.endpoints_current);}
