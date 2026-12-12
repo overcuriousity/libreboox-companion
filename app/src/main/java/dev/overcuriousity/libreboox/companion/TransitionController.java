@@ -63,6 +63,16 @@ final class TransitionController {
   if(!"true".equals(actual.optString("notes"))||!"true".equals(actual.optString("reader")))throw new UserError(R.string.error_sync_readback);
  }
  JSONObject enroll(String base,String code)throws Exception {conflictGuard.check();nativeIO.requireKsyncAvailable();JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored").contains(journal.optString("phase")))throw new UserError(R.string.error_return_to_the_previous_server_before_enrolling);String install=state.installationId();String id=nativeIO.read(NativeBridge.SYSTEM).optString("deviceUniqueId","");if(id.isEmpty())id=android.provider.Settings.Secure.getString(context.getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(id==null||id.isEmpty())throw new UserError(R.string.error_native_device_identity_unavailable);JSONObject originalAccount=nativeIO.account();JSONObject p=EndpointProfile.validate(base,ServerClient.redeem(base,code,install,id));p.put("enrollmentAccount",originalAccount).put("enrollmentReady",true);state.write("profile",p);return new JSONObject().put("serverURL",base).put("ready",true);}
+ /** The USB installer's path: the same checks as the typed setup, then enroll and connect with no
+  *  confirmation (the owner chose this server on libreboox's own signed-in page). */
+ void enrollProvisioned(String server,String code)throws Exception {
+  conflictGuard.check();
+  String base=SafeURL.base(server);EndpointProfile.requireOwnServer(base);
+  String secret=code==null?"":code.trim();if(secret.isEmpty())throw new UserError(R.string.error_enter_code);
+  // A typed draft (with its code) must not be offered again once the installer has connected.
+  state.delete("pending-setup");
+  enroll(base,secret);connect();
+ }
  void connect()throws Exception {conflictGuard.check();storage();nativeIO.requireKsyncAvailable();JSONObject profile=state.read("profile");if(profile==null)throw new UserError(R.string.error_enroll_this_device_first);JSONObject journal=state.read("transition");if(journal!=null&&!java.util.Set.of("restored","suspended").contains(journal.optString("phase")))throw new UserError(R.string.error_a_transition_already_exists_use_return_to);boolean resumed=journal!=null&&"suspended".equals(journal.optString("phase"));JSONObject enrollmentAccount=profile.optJSONObject("enrollmentAccount");if(enrollmentAccount==null)throw new UserError(R.string.error_enroll_again_to_preserve_your_existing_boox);if(!NativeBridge.canonical(enrollmentAccount).equals(NativeBridge.canonical(nativeIO.account())))throw new UserError(R.string.error_your_boox_account_changed_after_enrollment_enroll);JSONObject current=nativeIO.read(NativeBridge.CLUSTER);String id=profile.getJSONObject("cluster").getString("clusterId");
   // A copy: the installed entry and marker are exactly the server's validated profile.
   JSONObject eff=new JSONObject(profile.toString());

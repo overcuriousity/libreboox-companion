@@ -106,7 +106,7 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
         boolean editing = "home".equals(page) && state.screen == ConnectionState.Screen.SETUP && !coordinator.hasDraft;
         if (editing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        String key = page + state.screen + state.snapshot.toString() + coordinator.busy() + coordinator.hasDraft + coordinator.needsFreshCode + coordinator.checking + coordinator.endpointChanges + coordinator.endpointError + coordinator.statusError;
+        String key = page + state.screen + state.snapshot.toString() + coordinator.busy() + coordinator.hasDraft + coordinator.needsFreshCode + coordinator.checking + coordinator.endpointChanges + coordinator.endpointError + coordinator.statusError + coordinator.usbDebuggingStillOn;
         if (!key.equals(rendered)) {
             rendered = key; content.removeAllViews();
             if (!"home".equals(page)) button(R.string.back_home, () -> navigate("home"));
@@ -123,6 +123,8 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
         }
     }
     private void home(ConnectionState state) {
+        // Setup finished and the tablet restarted, but the companion could not switch USB debugging off.
+        if (coordinator.usbDebuggingStillOn) text(R.string.usb_debugging_still_on);
         switch(state.screen) {
             case SETUP -> {
                 text(R.string.setup_explanation);

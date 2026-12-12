@@ -212,4 +212,7 @@
     <string name="button_restart_library">Restart Library sync</string>
     <string name="library_restart_sent">Asked BOOX to restart Library sync. Entries may take a minute to appear.</string>
     <string name="error_library_restart_unavailable">This BOOX version does not offer the Library sync restart libreboox Companion expects. Open the BOOX Library and accept its sync prompt instead.</string>
+    <string name="provisioned_connected">Connected to %1$s</string>
+    <string name="usb_debugging_still_on">USB debugging is still on — turn it off in Developer options</string>
+    <string name="notification_channel_setup">Setup</string>
 </resources>

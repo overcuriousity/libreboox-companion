@@ -37,7 +37,7 @@ final class PowerSyncCoordinator {
     int progressResource;
     private String locale = "";
     String pendingServer = "", draftServer = "", draftCode = "";
-    boolean hasDraft, needsFreshCode, checking;
+    boolean hasDraft, needsFreshCode, checking, usbDebuggingStillOn;
     int endpointChanges;
     private long lastCheck = -1, generation;
     private Prompt prompt;
@@ -75,6 +75,8 @@ final class PowerSyncCoordinator {
             needsFreshCode = pending != null && !hasDraft && connection.screen != ConnectionState.Screen.ENROLLED;
             pendingServer = pending == null ? "" : pending.optString("server");
         } catch (Exception e) { statusError = error(e); hasDraft = false; needsFreshCode = false; }
+        try { usbDebuggingStillOn = UsbDebugging.stillOn(UsbDebuggingSwitch.device(context, controller.state)); }
+        catch (Exception e) { usbDebuggingStillOn = false; }
     }
     private void run(int progressId, Task task, boolean checkAfter) {
         if (busy()) return;
@@ -158,6 +160,25 @@ final class PowerSyncCoordinator {
             try { flow.confirm(); } catch (SetupFlow.FreshCodeRequired e) { throw new UserError(R.string.error_fresh_code); }
             message = text(R.string.connection_complete);
         }, true);
+    }
+    /**
+     * The USB installer's enroll and connect (no confirmation dialog), on the same single operation as
+     * every other change. Callable from a binder thread; false when another operation is running.
+     */
+    boolean provision(String base, String code, Provisioning.Done done) {
+        boolean started = operation.start(() -> {
+            try {
+                controller.enrollProvisioned(base, code);
+                message = context.getString(R.string.provisioned_connected, base.substring("https://".length()));
+            } finally { readStatus(); }
+        }, failure -> {
+            if (failure != null) { prompt = null; message = error(failure); }
+            progressResource = 0;
+            changed();
+            done.finish(failure);
+        });
+        if (started) main.post(() -> { generation++; progressResource = R.string.progress_enrolling; changed(); });
+        return started;
     }
     void resumeConnection() {
         run(R.string.progress_connecting, () -> {
