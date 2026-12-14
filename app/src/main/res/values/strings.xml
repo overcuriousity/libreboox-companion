@@ -61,6 +61,7 @@
     <string name="error_enroll_again_to_preserve_your_existing_boox">Enroll again to preserve your existing BOOX library</string>
     <string name="error_enroll_this_device_first">Enroll this device first</string>
     <string name="error_grant_all_files_access_before_configuring_or">Grant All Files Access before configuring or restoring native endpoints</string>
+    <string name="error_setting_readback">Android did not keep the setting %1$s.</string>
     <string name="error_https_required">HTTPS required</string>
     <string name="error_invalid_cached_account_row_id">Invalid cached account row ID</string>
     <string name="error_invalid_cluster_identity">Invalid cluster identity</string>

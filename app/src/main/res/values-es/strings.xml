@@ -60,6 +60,7 @@
     <string name="error_enroll_again_to_preserve_your_existing_boox">Vuelve a registrar el dispositivo para conservar tu biblioteca BOOX actual</string>
     <string name="error_enroll_this_device_first">Primero registra este dispositivo</string>
     <string name="error_grant_all_files_access_before_configuring_or">Concede acceso a todos los archivos antes de configurar o restaurar las direcciones nativas</string>
+    <string name="error_setting_readback">Android no conservó el ajuste %1$s.</string>
     <string name="error_https_required">Se requiere HTTPS</string>
     <string name="error_invalid_cached_account_row_id">ID de fila de cuenta guardada no válido</string>
     <string name="error_invalid_cluster_identity">Identidad de clúster no válida</string>
