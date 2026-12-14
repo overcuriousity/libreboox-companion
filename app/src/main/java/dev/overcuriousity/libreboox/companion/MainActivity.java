@@ -102,37 +102,16 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             case SETUP, ENROLLED -> text(R.string.setup_by_usb);
             case CONNECTED -> {
                 text(getString(R.string.sync_summary, flag(state, "notes"), flag(state, "reader")));
-                settings(state);
             }
             case SUSPENDED -> text(R.string.attention_suspended);
             case ATTENTION -> text(R.string.attention_explanation);
         }
-        if (state.snapshot.optBoolean("settingsRestoreFailed")) text(R.string.settings_restore_failed);
         if (!coordinator.statusError.isEmpty()) text(coordinator.statusError);
         if (!coordinator.endpointError.isEmpty()) text(coordinator.endpointError);
         if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED)
             button(R.string.check_connections, () -> navigate("connections"));
         if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, this::confirmUnenroll);
         small(getString(R.string.disclaimer));
-    }
-    /** Time server and connectivity check: libreboox's value and whether the tablet uses it. */
-    private void settings(ConnectionState state) {
-        JSONObject s = state.snapshot.optJSONObject("settings");
-        if (s == null) return;
-        JSONObject desired = s.optJSONObject("desired");
-        JSONArray differing = s.optJSONArray("differing");
-        String differs = differing == null ? "[]" : differing.toString();
-        if (desired != null && desired.has(TabletSettings.NTP)) {
-            boolean ok = !differs.contains("\"" + TabletSettings.NTP + "\"");
-            text(getString(R.string.status_time_server, desired.optString(TabletSettings.NTP).replace("ntp://", "").replace("|", ", "), getString(ok ? R.string.setting_applied : R.string.setting_differs)));
-        }
-        if (desired != null && desired.has(TabletSettings.CAPTIVE)) {
-            boolean ok = !differs.contains("\"" + TabletSettings.CAPTIVE + "\"");
-            text(getString(R.string.status_check, getString(ok ? R.string.setting_applied : R.string.setting_differs)));
-        }
-        if (!s.optBoolean("permission")) text(R.string.settings_no_permission);
-        else if (!state.settingsAttention.isEmpty())
-            text(getString(R.string.settings_attention, String.join(", ", state.settingsAttention)));
     }
     private String flag(ConnectionState state, String key) {
         JSONObject flags = state.snapshot.optJSONObject("flags");
@@ -152,7 +131,6 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         text(R.string.block_list_explanation);
         java.util.List<String> hosts = coordinator.blockHosts;
         if (hosts == null) { button(R.string.block_list_load, coordinator::loadBlockList); return; }
-        if (coordinator.blockHidesSettingHosts) text(R.string.block_list_setting_hosts_hidden);
         TextView list = new TextView(this); list.setText(BlockList.text(hosts)); list.setTypeface(Typeface.MONOSPACE); list.setTextSize(15);
         list.setTextIsSelectable(true); list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
         button(R.string.block_list_copy, () -> {

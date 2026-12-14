@@ -75,27 +75,25 @@ final class Coordinator {
     }
     /**
      * Reads the status, then does what AutoActions decides: finish an interrupted connection, take
-     * the server's endpoint changes, apply libreboox's settings. Runs on every open of the app.
+     * the server's endpoint changes. Runs on every open of the app.
      */
     void refresh() {
         run(R.string.progress_checking, () -> {
             readStatus();
             ConnectionState s = connection;
-            int changes = 0; boolean settingsChanged = false, reachable = false;
+            int changes = 0; boolean reachable = false;
             if (s.screen == ConnectionState.Screen.CONNECTED && s.hasAccess) {
                 try {
                     org.json.JSONObject plan = controller.endpointPlan();
                     changes = plan.getJSONArray("changes").length();
-                    settingsChanged = AutoActions.settingsChanged(controller.storedProfile(), plan.optJSONObject("profile"));
                     reachable = true; endpointError = "";
                 }
                 catch (Exception e) { endpointError = error(e); }
             }
-            for (AutoActions.Action a : AutoActions.decide(s, changes, settingsChanged, reachable)) {
+            for (AutoActions.Action a : AutoActions.decide(s, changes, reachable)) {
                 switch (a) {
                     case RESUME_CONNECTION -> { controller.resumeConnection(); message = text(R.string.connection_complete); }
                     case UPDATE_ENDPOINTS -> message = controller.applyEndpointUpdate();
-                    case SYNC_SETTINGS -> controller.syncSettings();
                 }
             }
         });
@@ -119,12 +117,11 @@ final class Coordinator {
         if (started) main.post(() -> { progressResource = R.string.progress_enrolling; changed(); });
         return started;
     }
-    /** Unenroll: the previous server, account and settings back, then the server forgets the tablet. */
+    /** Unenroll: the previous server and account back, then the server forgets the tablet. */
     void unenroll() {
         run(R.string.progress_restoring, () -> {
             controller.restore();
             JSONObject journal = controller.state.read("transition");
-            // A settings restore that failed shows on the home screen until a later Unenroll succeeds.
             message = text(R.string.restore_complete) + revokeNotice(journal);
         });
     }
@@ -162,23 +159,14 @@ final class Coordinator {
     }
     /** The block list as shown on Check connections; null before it was loaded. */
     java.util.List<String> blockHosts;
-    /** Whether the time and connectivity-check hosts were left out of blockHosts. */
-    boolean blockHidesSettingHosts;
-    /** Loads libreboox's block list and its setting hosts; read-only, nothing changes on the tablet. */
+    /** Loads libreboox's block list; read-only, nothing changes on the tablet. */
     void loadBlockList() {
         run(R.string.progress_checking_server, () -> {
             JSONObject profile = controller.state.read("profile");
             String base = profile == null ? "" : profile.optString("serverURL");
             String token = profile == null ? "" : profile.optString("companionToken");
             if (base.isEmpty() || token.isEmpty()) throw new UserError(R.string.error_enroll_this_device_first);
-            java.util.List<String> settingHosts = new java.util.ArrayList<>();
-            JSONArray raw = ServerClient.reference(base, token).optJSONArray("settingHosts");
-            for (int i = 0; raw != null && i < raw.length(); i++) settingHosts.add(raw.optString(i));
-            java.util.List<String> all = BlockList.parse(ServerClient.blocklist(base));
-            JSONObject settings = controller.localStatus().optJSONObject("settings");
-            boolean applied = settings != null && settings.optBoolean("applied");
-            blockHosts = BlockList.visible(all, settingHosts, applied);
-            blockHidesSettingHosts = blockHosts.size() < all.size();
+            blockHosts = BlockList.parse(ServerClient.blocklist(base));
         });
     }
     private String error(Exception e) {

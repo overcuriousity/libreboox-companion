@@ -21,18 +21,17 @@ final class EndpointProfile {
   // Written into the native entry too: libreboox serves both at wss://<base host>/replicate.
   for(String part:new String[]{"couchbase","messageCouchbase"})endpoint(base,c.getJSONObject(part).getString("onyxCouchbaseWSSHost"),"wss");
   JSONObject o=c.getJSONObject("ossConfig");for(String k:new String[]{"ossNoteEndPoint","ossDeprecatedEndPoint","ossAIEndPoint","ossLogEndpoint","ossTestEndpoint"})endpoint(base,o.getString(k),"https");for(String k:new String[]{"ossNoteBucket","ossDeprecatedBucket","ossAIBucket","ossLogBucket","ossTestBucket"})if(!o.getString(k).matches("[a-z0-9-]{3,63}"))throw new UserError(R.string.error_invalid_native_bucket);
-  JSONObject a=p.getJSONObject("account");if(a.getString("account").length()>200||a.getString("code").length()>128||a.getString("code").length()<6||p.getString("companionToken").length()<32)throw new UserError(R.string.error_invalid_enrollment_credentials);JSONObject settings=settings(p.optJSONObject("settings"));JSONArray ntp=settings.getJSONArray("ntp");for(int i=0;i<ntp.length();i++)if(vendor(ntp.getString(i)))throw new UserError(R.string.error_server_points_at_boox);if(!settings.isNull("captivePortal")){if(!settings.getString("captivePortal").startsWith("https://"))throw new UserError(R.string.error_https_required);notVendor(settings.getString("captivePortal"));}p.put("settings",settings);p.put("serverURL",base);return p;
+  JSONObject a=p.getJSONObject("account");if(a.getString("account").length()>200||a.getString("code").length()>128||a.getString("code").length()<6||p.getString("companionToken").length()<32)throw new UserError(R.string.error_invalid_enrollment_credentials);// The time server and connectivity check are left to the tablet: an older libreboox's settings are dropped.
+  p.remove("settings");p.put("serverURL",base);return p;
  }
- // The saved profile with the endpoints reply's cluster and settings, validated like an enrollment.
+ // The saved profile with the endpoints reply's cluster, validated like an enrollment.
  // The library and cluster identity may never change without a fresh enrollment.
  static JSONObject candidate(JSONObject stored,JSONObject reply)throws Exception {
   if(!stored.getString("nativeUid").equals(reply.getString("nativeUid")))throw new UserError(R.string.error_server_library_identity_differs);
   String id=stored.getJSONObject("cluster").getString("clusterId");JSONObject next=reply.getJSONObject("cluster");
   if(!id.equals(next.getString("clusterId"))||!id.equals(next.getString("lang")))throw new UserError(R.string.error_server_changed_the_cluster_identity_enroll_again);
-  return validate(stored.getString("serverURL"),new JSONObject(stored.toString()).put("cluster",next).put("settings",reply.optJSONObject("settings")));
+  return validate(stored.getString("serverURL"),new JSONObject(stored.toString()).put("cluster",next));
  }
- // Kept with the profile, unused until a later phase. Missing or extra keys are tolerated.
- static JSONObject settings(JSONObject raw)throws JSONException {JSONArray ntp=new JSONArray();Object cp=JSONObject.NULL;if(raw!=null){JSONArray in=raw.optJSONArray("ntp");if(in!=null)for(int i=0;i<in.length();i++){String h=in.optString(i,"");if(!h.isEmpty())ntp.put(h);}String c=raw.isNull("captivePortal")?"":raw.optString("captivePortal","");if(!c.isEmpty())cp=c;}return new JSONObject().put("ntp",ntp).put("captivePortal",cp);}
  static JSONObject marker(JSONObject p)throws JSONException {JSONObject c=p.getJSONObject("cluster");return new JSONObject().put("serverId",c.getString("clusterId")).put("lang",c.getString("lang")).put("name",c.getString("name")).put("region",c.getString("region")).put("host",c.getJSONObject("clusterHost")).put("ossConfig",c.getJSONObject("ossConfig"));}
  // The installed entry with the server's endpoint values; names each changed value in changes.
  static JSONObject updatedEntry(JSONObject entry,JSONObject next,JSONArray changes)throws JSONException {JSONObject updated=new JSONObject(entry.toString());for(String part:new String[]{"clusterHost","ossConfig","couchbase","messageCouchbase"}){JSONObject from=entry.optJSONObject(part),to=next.optJSONObject(part);if(to==null)continue;if(from==null)from=new JSONObject();java.util.Iterator<String> keys=to.keys();while(keys.hasNext()){String k=keys.next();if(!to.getString(k).equals(from.optString(k,null)))changes.put(part+"."+k);}updated.put(part,new JSONObject(to.toString()));}return updated;}

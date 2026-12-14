@@ -8,13 +8,12 @@ The companion ships only inside libreboox's release bundle; its version is the a
 ## [0.3.0] - 2026-12-14
 
 ### Added
-- Sets the tablet's time server (`ntp_server`) and Android's connectivity check (`captive_portal_http_url`, `captive_portal_https_url`, `captive_portal_fallback_url`, `captive_portal_other_fallback_urls`) to libreboox's values when it connects, and follows changes made in libreboox's web app. The tablet's own values are recorded first and put back on Unenroll, offline.
-- **Check connections** shows libreboox's block list with **Copy** and **Save as file**. The time-server and connectivity-check hosts are left out until this tablet uses libreboox's values. Needs a libreboox whose reference names `settingHosts`.
+- **Check connections** shows libreboox's block list with **Copy** and **Save as file**.
 
 ### Changed
 - Three things only: status, **Check connections** and **Unenroll** (was Return to previous server). Refreshing the status, applying the server's endpoint changes and finishing an interrupted connection happen on their own when the app opens.
 - Unenroll also finishes a suspension an older companion left behind.
-- The connectivity-check address must be https.
+- The time server and connectivity check stay as BOOX set them: the BOOX launcher writes both back on every start, so the companion leaves them alone. A `settings` object from an older libreboox is ignored.
 
 ### Removed
 - Suspension (temporary return for BOOX Feedback), the on-tablet server and code form (setup is USB only), Troubleshooting with its buttons (refresh, check for updates, restart library sync, server recovery status, open BOOX settings, technical details), Enable sync, Grant access, Open libreboox.

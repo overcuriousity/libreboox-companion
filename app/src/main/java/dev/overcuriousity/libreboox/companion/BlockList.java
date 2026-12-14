@@ -21,17 +21,6 @@ final class BlockList {
         return out;
     }
 
-    /**
-     * The hosts to offer. Until this tablet uses libreboox's time server and connectivity check,
-     * blocking their stock hosts would break the clock and mark every network as without internet.
-     */
-    static List<String> visible(List<String> hosts, List<String> settingHosts, boolean settingsApplied) {
-        if (settingsApplied) return new ArrayList<>(hosts);
-        List<String> out = new ArrayList<>();
-        for (String h : hosts) if (!settingHosts.contains(h)) out.add(h);
-        return out;
-    }
-
     /** One host per line, as /blocklist.txt serves it, ending with a line feed. */
     static String text(List<String> hosts) {
         StringBuilder b = new StringBuilder();

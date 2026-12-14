@@ -13,9 +13,7 @@ public class EndpointProfileTest {
 
  @Test public void libreboox_profile_validates()throws Exception {
   JSONObject p=EndpointProfile.validate(BASE,profile());
-  assertEquals(BASE,p.getString("serverURL"));
-  assertEquals("https://libreboox.test/generate_204",p.getJSONObject("settings").getString("captivePortal"));
-  assertEquals("[\"ptbtime1.ptb.de\",\"ptbtime2.ptb.de\",\"ptbtime3.ptb.de\"]",p.getJSONObject("settings").getJSONArray("ntp").toString());}
+  assertEquals(BASE,p.getString("serverURL"));}
  @Test public void old_quire_cluster_prefix_is_refused()throws Exception {
   JSONObject p=profile();p.getJSONObject("cluster").put("clusterId","quire_0011223344556677").put("lang","quire_0011223344556677");
   rejected(p,R.string.error_invalid_custom_cluster_identity);}
@@ -43,24 +41,18 @@ public class EndpointProfileTest {
    JSONObject p=new JSONObject(profile().toString().replace("libreboox.test",base.substring(8)));
    try{EndpointProfile.validate(base,p);fail(base);}catch(UserError e){assertEquals(R.string.error_server_points_at_boox,e.message);}}
   EndpointProfile.requireOwnServer(BASE);}
- @Test public void settings_never_point_at_boox()throws Exception {
-  JSONObject ntp=profile();ntp.getJSONObject("settings").put("ntp",new JSONArray().put("ptbtime1.ptb.de").put("ntp1.boox.com"));rejected(ntp,R.string.error_server_points_at_boox);
-  JSONObject portal=profile();portal.getJSONObject("settings").put("captivePortal","https://en-data.boox.com/generate_204");rejected(portal,R.string.error_server_points_at_boox);
-  // The captive portal may live elsewhere (owner's choice); only vendor hosts are refused.
-  JSONObject other=profile();other.getJSONObject("settings").put("captivePortal","https://connectivity.example/generate_204");EndpointProfile.validate(BASE,other);}
- @Test public void settingsAreLenient()throws Exception {
-  JSONObject bare=profile();bare.remove("settings");JSONObject none=EndpointProfile.validate(BASE,bare);assertEquals(0,none.getJSONObject("settings").getJSONArray("ntp").length());assertTrue(none.getJSONObject("settings").isNull("captivePortal"));
-  JSONObject extra=profile().put("settings",new JSONObject().put("ntp",new JSONArray().put("a.example")).put("captivePortal",JSONObject.NULL).put("future",1));
-  JSONObject p=EndpointProfile.validate(BASE,extra);assertEquals("a.example",p.getJSONObject("settings").getJSONArray("ntp").getString(0));assertTrue(p.getJSONObject("settings").isNull("captivePortal"));}
- @Test public void endpoint_reply_refreshes_settings_and_keeps_identity()throws Exception {
+ /** The tablet keeps its own time server and connectivity check: an older libreboox's settings are dropped, whatever they say. */
+ @Test public void settingsFromAnOlderServerAreDropped()throws Exception {
+  JSONObject boox=profile();boox.getJSONObject("settings").put("ntp",new JSONArray().put("ntp1.boox.com")).put("captivePortal","http://en-ntp.boox.com/generate_204");
+  assertFalse(EndpointProfile.validate(BASE,boox).has("settings"));
+  JSONObject bare=profile();bare.remove("settings");assertFalse(EndpointProfile.validate(BASE,bare).has("settings"));}
+ @Test public void endpoint_reply_keeps_identity()throws Exception {
   JSONObject stored=EndpointProfile.validate(BASE,profile());JSONObject reply=new JSONObject().put("version",1).put("nativeUid",stored.getString("nativeUid")).put("cluster",new JSONObject(profile().getJSONObject("cluster").toString())).put("settings",new JSONObject().put("ntp",new JSONArray().put("ntp.example")).put("captivePortal",JSONObject.NULL));
   reply.getJSONObject("cluster").getJSONObject("clusterHost").put("shopBookUrl",BASE+"/sink/shop2");
   JSONObject c=EndpointProfile.candidate(stored,reply);
-  assertEquals("[\"ntp.example\"]",c.getJSONObject("settings").getJSONArray("ntp").toString());assertTrue(c.getJSONObject("settings").isNull("captivePortal"));
+  assertFalse("settings in a reply are dropped",c.has("settings"));
   assertEquals(BASE+"/sink/shop2",c.getJSONObject("cluster").getJSONObject("clusterHost").getString("shopBookUrl"));
   assertEquals(stored.getString("companionToken"),c.getString("companionToken"));assertEquals(BASE,c.getString("serverURL"));
-  assertEquals("https://libreboox.test/generate_204",stored.getJSONObject("settings").getString("captivePortal"));
-  JSONObject noSettings=new JSONObject(reply.toString());noSettings.remove("settings");assertEquals(0,EndpointProfile.candidate(stored,noSettings).getJSONObject("settings").getJSONArray("ntp").length());
   try{EndpointProfile.candidate(stored,new JSONObject(reply.toString()).put("nativeUid","q_ffffffffffffffffffffffffffffffff"));fail();}catch(UserError e){assertEquals(R.string.error_server_library_identity_differs,e.message);}
   JSONObject moved=new JSONObject(reply.toString());moved.getJSONObject("cluster").put("clusterId","libreboox_ffffffffffffffff").put("lang","libreboox_ffffffffffffffff");
   try{EndpointProfile.candidate(stored,moved);fail();}catch(UserError e){assertEquals(R.string.error_server_changed_the_cluster_identity_enroll_again,e.message);}
@@ -69,7 +61,4 @@ public class EndpointProfileTest {
  @Test public void updatedEntryChangesOnlyEndpointValues()throws Exception {JSONObject p=profile();JSONObject entry=new JSONObject(p.getJSONObject("cluster").toString()).put("extra","kept");JSONObject next=new JSONObject(p.getJSONObject("cluster").toString());next.getJSONObject("clusterHost").put("onyxCloudDataHostBaseUrl",BASE+"/sink/data2");JSONArray changes=new JSONArray();JSONObject u=EndpointProfile.updatedEntry(entry,next,changes);assertEquals("[\"clusterHost.onyxCloudDataHostBaseUrl\"]",changes.toString());assertEquals("kept",u.getString("extra"));assertEquals(BASE+"/sink/data2",u.getJSONObject("clusterHost").getString("onyxCloudDataHostBaseUrl"));assertEquals(BASE+"/sink/data",entry.getJSONObject("clusterHost").getString("onyxCloudDataHostBaseUrl"));JSONArray none=new JSONArray();EndpointProfile.updatedEntry(u,next,none);assertEquals(0,none.length());}
  @Test public void replaceMarkerTouchesOnlyThisServer()throws Exception {JSONObject p=profile();JSONObject other=new JSONObject().put("serverId","someone_else").put("host",new JSONObject().put("onyxHostBaseUrl","https://other.example"));JSONArray m=new JSONArray().put(other).put(EndpointProfile.marker(p));p.getJSONObject("cluster").getJSONObject("clusterHost").put("shopBookUrl",BASE+"/sink/shop2");JSONArray out=new JSONArray(new String(EndpointProfile.replaceMarker(m.toString().getBytes("UTF-8"),p),"UTF-8"));assertEquals(2,out.length());assertEquals(other.toString(),out.getJSONObject(0).toString());assertEquals(BASE+"/sink/shop2",out.getJSONObject(1).getJSONObject("host").getString("shopBookUrl"));
   for(JSONArray bad:new JSONArray[]{new JSONArray().put(other),new JSONArray().put(EndpointProfile.marker(p)).put(EndpointProfile.marker(p))}){try{EndpointProfile.replaceMarker(bad.toString().getBytes("UTF-8"),p);fail(bad.toString());}catch(java.io.IOException expected){}}}
- @Test public void http_captive_portal_is_refused()throws Exception {
-  JSONObject p=profile();p.getJSONObject("settings").put("captivePortal","http://libreboox.test/generate_204");
-  rejected(p,R.string.error_https_required);}
 }

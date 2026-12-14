@@ -2,42 +2,12 @@ package dev.overcuriousity.libreboox.companion;
 import android.content.Context;import android.os.Environment;import android.util.AtomicFile;import android.util.Base64;import org.json.*;import java.io.*;import java.nio.file.*;import java.nio.charset.StandardCharsets;
 final class TransitionController {
  final NativeBridge nativeIO;final PrivateState state;final Context context;
- /** Settings.Global; null in the Android-free test constructor. */
- final TabletSettings.Store settingsStore;
- /** Where the tablet's own NTP and connectivity-check values are kept until Unenroll. */
- interface Snapshots { JSONObject read() throws Exception; void write(JSONObject v) throws Exception; void clear(); }
- /** Records the tablet's values (persisted before the first change), then writes libreboox's. */
- static void applySettings(JSONObject profileSettings,Snapshots snap,TabletSettings.Store s)throws Exception {
-  JSONObject desired=TabletSettings.desired(profileSettings);
-  snap.write(TabletSettings.snapshot(desired,snap.read(),s));
-  TabletSettings.write(desired,s);
- }
- /** Puts the recorded values back, offline; the record is dropped only once all are back. */
- static void restoreSettings(Snapshots snap,TabletSettings.Store s)throws Exception {TabletSettings.restore(snap.read(),s);snap.clear();}
- /** After a failed restore: tries again from the kept snapshot. True when it now succeeded (the journal's mark is gone). */
- static boolean retrySettingsRestore(JSONObject journal,Snapshots snap,TabletSettings.Store s){
-  if(journal==null||!"failed".equals(journal.optString("settingsRestore")))return false;
-  try{restoreSettings(snap,s);journal.remove("settingsRestore");return true;}
-  catch(Exception e){return false;} // the mark stays; the home screen keeps saying so
- }
- private Snapshots settingsSnapshots(){return new Snapshots(){
-  public JSONObject read()throws Exception{return state.read("settings-baseline");}
-  public void write(JSONObject v)throws Exception{state.write("settings-baseline",v);}
-  public void clear(){state.delete("settings-baseline");}};}
- /** Applies the profile's settings; a failure is shown by status (settings.differing), never thrown. */
- void syncSettings(){try{JSONObject p=state.read("profile");if(p!=null)applySettings(p.optJSONObject("settings"),settingsSnapshots(),settingsStore);}catch(Exception e){android.util.Log.w("LibrebooxSettings","Settings not applied: "+e);}}
- private JSONObject settingsStatus(JSONObject profile){JSONObject out=new JSONObject();try{
-  JSONObject desired=TabletSettings.desired(profile==null?null:profile.optJSONObject("settings"));
-  java.util.List<String> differing=profile==null?java.util.List.of():TabletSettings.differing(desired,settingsStore);
-  out.put("desired",desired).put("differing",new JSONArray(differing)).put("applied",profile!=null&&desired.length()>0&&differing.isEmpty())
-   .put("permission",context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS")==android.content.pm.PackageManager.PERMISSION_GRANTED);
- }catch(Exception e){try{out.put("applied",false).put("permission",false);}catch(JSONException ignored){}}return out;}
  interface Guard { void check() throws Exception; }
  /** Refuses while the old PowerSync app is installed; a seam so tests need no PackageManager. */
  Guard conflictGuard;
- TransitionController(Context c){context=c.getApplicationContext();nativeIO=new NativeBridge(context);state=new PrivateState(context);settingsStore=new TabletSettings.AndroidStore(context.getContentResolver());conflictGuard=()->ConflictCheck.require(context.getPackageManager());}
+ TransitionController(Context c){context=c.getApplicationContext();nativeIO=new NativeBridge(context);state=new PrivateState(context);conflictGuard=()->ConflictCheck.require(context.getPackageManager());}
  /** Tests only: no Android; every gated method must refuse (or not) before touching anything else. */
- TransitionController(Guard guard){context=null;nativeIO=null;state=null;settingsStore=null;conflictGuard=guard;}
+ TransitionController(Guard guard){context=null;nativeIO=null;state=null;conflictGuard=guard;}
  private File marker(){return new File(Environment.getExternalStorageDirectory(),"onyx_test_server");}
  private void storage()throws IOException {if(!Environment.isExternalStorageManager())throw new UserError(R.string.error_grant_all_files_access_before_configuring_or);}
  interface Progress { void update(int message); }
@@ -59,9 +29,7 @@ final class TransitionController {
    .put("allFilesAccess",Environment.isExternalStorageManager()).put("applicationVerified",false)
    .put("serverURL",p==null?"":p.optString("serverURL")).put("hasProfile",p!=null).put("suspendPending",Suspension.pending(j)).put("resumeInterrupted",Suspension.resumeInterrupted(j))
    .put("enrollmentReady",p!=null&&(p.optBoolean("enrollmentReady")||j==null))
-   .put("endpointInterrupted",update!=null&&!java.util.Set.of("applied","rolled_back").contains(update.optString("phase"))&&!"restored".equals(phase))
-   .put("settings",settingsStatus("active".equals(phase)?p:null))
-   .put("settingsRestoreFailed",j!=null&&"failed".equals(j.optString("settingsRestore")));
+   .put("endpointInterrupted",update!=null&&!java.util.Set.of("applied","rolled_back").contains(update.optString("phase"))&&!"restored".equals(phase));
  }
  private boolean installedEntryMatches(JSONObject installed,JSONObject actual)throws Exception {
   JSONObject profile=state.read("profile"),baseline=state.read("baseline");
@@ -149,7 +117,6 @@ final class TransitionController {
   try{nativeIO.restartLibraryReplicator();journal.put("libraryRestart","sent");}
   catch(Exception e){journal.put("libraryRestart","unavailable");android.util.Log.w("PowerSyncCompatibility","Library replicator restart unavailable on this ksync build");}
   state.write("transition",journal);
-  syncSettings();
  }
  private void writeMarker(byte[] raw)throws Exception {AtomicFile f=new AtomicFile(marker());FileOutputStream out=f.startWrite();try{out.write(raw);out.getFD().sync();f.finishWrite(out);}catch(Exception e){f.failWrite(out);throw e;}}
  /** Unenroll. A tablet an older companion left suspended is already on its previous server: finish that. */
@@ -161,11 +128,10 @@ final class TransitionController {
   nativeIO.requireKsyncAvailable();
   JSONObject previous=before.getJSONObject("account"),active=nativeIO.account();
   boolean settled=previous.optBoolean("loggedIn")?active.optBoolean("loggedIn")&&previous.getString("uid").equals(active.optString("uid")):true;
-  try{restoreSettings(settingsSnapshots(),settingsStore);}catch(Exception e){journal.put("settingsRestore","failed");}
   journal.remove("intent");phase(journal,settled?"restored":"needs_signin");
   revokeAndNote(journal,()->state.read("profile"),ServerClient::revoke,j->state.write("transition",j));
  }
- private void restore(boolean suspendIntent)throws Exception {nativeIO.requireKsyncAvailable();storage();JSONObject before=state.read("baseline"),journal=state.read("transition");if(before==null||journal==null)throw new UserError(R.string.error_no_saved_previous_configuration);if(java.util.Set.of("restored","suspended").contains(journal.optString("phase"))){if(retrySettingsRestore(journal,settingsSnapshots(),settingsStore))state.write("transition",journal);return;}boolean suspend=suspendIntent||Suspension.requested(journal);String custom=journal.getString("clusterId");String original=before.getJSONObject("cluster").getString("curClusterId");JSONObject live=nativeIO.read(NativeBridge.CLUSTER);String selected=live.getString("curClusterId");if(!selected.equals(custom)&&!selected.equals(original))throw new UserError(R.string.error_another_server_is_selected_inspect_before_restoration);JSONObject installed=state.read("installed-cluster");JSONObject entry=live.getJSONObject("clusterMap").optJSONObject(custom);if(entry!=null&&installed!=null&&!installedEntryMatches(NativeEndpointSchema.expectedEntry(installed,entry,before.getJSONObject("cluster")),entry))throw new UserError(R.string.error_custom_endpoint_changed_outside_powersync_inspect_before);JSONObject installedMarker=state.read("installed-marker");if(installedMarker!=null){byte[] currentMarker=marker().isFile()?Files.readAllBytes(marker().toPath()):null;byte[] previousMarker=before.isNull("marker")?null:Base64.decode(before.getString("marker"),Base64.DEFAULT);boolean originalMarker=java.util.Arrays.equals(currentMarker,previousMarker);boolean ownedMarker=currentMarker!=null&&installedMarker.getString("sha256").equals(NativeBridge.hex(java.security.MessageDigest.getInstance("SHA-256").digest(currentMarker)));if(!originalMarker&&!ownedMarker)throw new UserError(R.string.error_native_marker_changed_outside_powersync_preserve_it);}
+ private void restore(boolean suspendIntent)throws Exception {nativeIO.requireKsyncAvailable();storage();JSONObject before=state.read("baseline"),journal=state.read("transition");if(before==null||journal==null)throw new UserError(R.string.error_no_saved_previous_configuration);if(java.util.Set.of("restored","suspended").contains(journal.optString("phase")))return;boolean suspend=suspendIntent||Suspension.requested(journal);String custom=journal.getString("clusterId");String original=before.getJSONObject("cluster").getString("curClusterId");JSONObject live=nativeIO.read(NativeBridge.CLUSTER);String selected=live.getString("curClusterId");if(!selected.equals(custom)&&!selected.equals(original))throw new UserError(R.string.error_another_server_is_selected_inspect_before_restoration);JSONObject installed=state.read("installed-cluster");JSONObject entry=live.getJSONObject("clusterMap").optJSONObject(custom);if(entry!=null&&installed!=null&&!installedEntryMatches(NativeEndpointSchema.expectedEntry(installed,entry,before.getJSONObject("cluster")),entry))throw new UserError(R.string.error_custom_endpoint_changed_outside_powersync_inspect_before);JSONObject installedMarker=state.read("installed-marker");if(installedMarker!=null){byte[] currentMarker=marker().isFile()?Files.readAllBytes(marker().toPath()):null;byte[] previousMarker=before.isNull("marker")?null:Base64.decode(before.getString("marker"),Base64.DEFAULT);boolean originalMarker=java.util.Arrays.equals(currentMarker,previousMarker);boolean ownedMarker=currentMarker!=null&&installedMarker.getString("sha256").equals(NativeBridge.hex(java.security.MessageDigest.getInstance("SHA-256").digest(currentMarker)));if(!originalMarker&&!ownedMarker)throw new UserError(R.string.error_native_marker_changed_outside_powersync_preserve_it);}
   // Recorded with the first mutation, so an interrupted suspension still ends as one.
   if(suspend)journal.put("intent","suspend").put("suspendedFlags",before.getJSONObject("flags"));
   phase(journal,"restore_requested");nativeIO.flags(new JSONObject().put("notes","false").put("reader","false"));if(!live.getJSONObject("clusterMap").has(original)){live.getJSONObject("clusterMap").put(original,before.getJSONObject("cluster").getJSONObject("clusterMap").get(original));nativeIO.write(NativeBridge.CLUSTER,live);}if(!original.equals(selected))nativeIO.switchCluster(original);JSONObject map=nativeIO.read(NativeBridge.CLUSTER);map.getJSONObject("clusterMap").remove(custom);map.put("curClusterId",original);if(map.has("clusterMapSize"))map.put("clusterMapSize",map.getJSONObject("clusterMap").length());nativeIO.write(NativeBridge.CLUSTER,map);
@@ -173,8 +139,6 @@ final class TransitionController {
   nativeIO.repairMissingCatalog(before.getJSONArray("catalog"));boolean accountRestored=before.has("accountCache")?new NativeAccountBackup(nativeIO).restore(before.getJSONObject("account"),before.getJSONArray("accountCache"),journal.getString("nativeUid"),custom):nativeIO.restoreAccount(before.getJSONObject("account"),journal.getString("nativeUid"));JSONObject refreshed=nativeIO.read(NativeBridge.CLUSTER);refreshed.getJSONObject("clusterMap").remove(custom);if(refreshed.has("clusterMapSize"))refreshed.put("clusterMapSize",refreshed.getJSONObject("clusterMap").length());nativeIO.write(NativeBridge.CLUSTER,refreshed);nativeIO.repairMissingCatalog(before.getJSONArray("catalog"));
   // A suspension keeps the enrollment and never hands the library back to the previous cloud.
   nativeIO.flags(accountRestored&&!suspend?before.getJSONObject("flags"):new JSONObject().put("notes","false").put("reader","false"));
-  // The tablet's own time server and connectivity check come back with it (offline, before revoke).
-  try{restoreSettings(settingsSnapshots(),settingsStore);journal.remove("settingsRestore");}catch(Exception e){journal.put("settingsRestore","failed");android.util.Log.w("LibrebooxSettings","Settings not restored: "+e);}
   if(suspend){journal.remove("resumePending");journal.put("accountRestored",accountRestored);phase(journal,"suspended");}
   // The native return is done: only now is the enrollment given up on the server (best effort).
   else{phase(journal,accountRestored?"restored":"needs_signin");revokeAndNote(journal,()->state.read("profile"),ServerClient::revoke,j->state.write("transition",j));}}
@@ -189,7 +153,6 @@ final class TransitionController {
  // Endpoint updates change only the endpoint values of the connected custom cluster: no
  // switch, no sign-in, same cluster identity. Fails closed and rolls back on any mismatch.
  /** The stored connection profile, or null. */
- JSONObject storedProfile()throws Exception {return state.read("profile");}
  JSONObject endpointPlan()throws Exception {
   storage();nativeIO.requireKsyncAvailable();JSONObject p=state.read("profile"),j=state.read("transition");
   if(p==null||j==null||!"active".equals(j.optString("phase")))throw new UserError(R.string.error_connect_to_your_enrolled_server_before_updating);
@@ -200,7 +163,7 @@ final class TransitionController {
   JSONObject entry=live.getJSONObject("clusterMap").optJSONObject(id),installed=state.read("installed-cluster");
   if(!installedEntryMatches(installed,entry))throw new UserError(R.string.error_custom_endpoint_changed_outside_powersync_inspect_before_2);
   JSONObject reply=ServerClient.endpoints(p.getString("serverURL"),p.getString("companionToken"));
-  // Same library and cluster identity, every endpoint on libreboox; settings refreshed from the reply.
+  // Same library and cluster identity, every endpoint on libreboox.
   JSONObject candidate=EndpointProfile.candidate(p,reply);
   JSONObject effective=new JSONObject(candidate.toString());
   JSONObject baseline=state.read("baseline");JSONObject effectiveNext=NativeEndpointSchema.expectedEntry(effective.getJSONObject("cluster"),entry,baseline==null?null:baseline.optJSONObject("cluster"));
@@ -209,8 +172,7 @@ final class TransitionController {
  }
  String applyEndpointUpdate()throws Exception {conflictGuard.check();
   JSONObject plan=endpointPlan();
-  // Settings are app-local (nothing native changes): a settings-only change is just saved.
-  if(plan.getJSONArray("changes").length()==0){JSONObject saved=state.read("profile"),next=plan.getJSONObject("profile");if(saved!=null&&!NativeConfig.canonical(saved.optJSONObject("settings")==null?new JSONObject():saved.getJSONObject("settings")).equals(NativeConfig.canonical(next.getJSONObject("settings"))))state.write("profile",saved.put("settings",next.getJSONObject("settings")));syncSettings();return context.getString(R.string.endpoints_current);}
+  if(plan.getJSONArray("changes").length()==0)return context.getString(R.string.endpoints_current);
   String id=plan.getString("clusterId");JSONObject profile=plan.getJSONObject("profile"),updated=plan.getJSONObject("updated");
   byte[] markerBytes=marker().isFile()?Files.readAllBytes(marker().toPath()):null;if(markerBytes==null||markerBytes.length>1048576)throw new UserError(R.string.error_native_server_marker_is_missing_or_too);
   JSONObject installedMarker=state.read("installed-marker");if(installedMarker==null||!installedMarker.getString("sha256").equals(NativeBridge.hex(java.security.MessageDigest.getInstance("SHA-256").digest(markerBytes))))throw new UserError(R.string.error_native_marker_changed_outside_powersync_inspect_before);
@@ -235,7 +197,6 @@ final class TransitionController {
    catch(Exception rollback){journal.put("failure","Update and rollback both failed; synchronization remains paused");endpointPhase(journal,"failed");}
    throw e;
   }
-  syncSettings();
   int n=plan.getJSONArray("changes").length();return context.getResources().getQuantityString(R.plurals.endpoints_updated,n,n);
  }
  private void endpointPhase(JSONObject journal,String phase)throws Exception {journal.put("phase",phase).put("updatedAt",System.currentTimeMillis());state.write("endpoint-update",journal);}
