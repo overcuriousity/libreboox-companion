@@ -1,12 +1,9 @@
 package dev.overcuriousity.libreboox.companion;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
-import org.json.JSONObject;
 
 /**
  * The USB installer's entry point, free of Android so it can be tested: every method first checks
@@ -16,7 +13,6 @@ import org.json.JSONObject;
  */
 final class Provisioning {
     static final int SHELL_UID = 2000;
-    static final int RECORD_LIMIT = 65536;
     interface Done { void finish(Exception failure); }
     interface Device {
         String installationId() throws Exception;
@@ -24,8 +20,6 @@ final class Provisioning {
         String connectionPhase() throws Exception;
         /** Enroll and connect on the app's single operation; false when another operation runs. */
         boolean start(String base, String code, Done done);
-        JSONObject readRecord() throws Exception;
-        void writeRecord(JSONObject value) throws Exception;
         void armUsbDebuggingOff() throws Exception;
         void disarmUsbDebuggingOff() throws Exception;
         /** A stable, language-free key for a failure (a UserError's string resource name). */
@@ -46,8 +40,6 @@ final class Provisioning {
                 case "whoami" -> ok("true").with("installationId", device.installationId());
                 case "provision" -> provision(extras.get("url"), extras.get("code"));
                 case "status" -> ok("true").with("state", status());
-                case "record-get" -> recordGet();
-                case "record-put" -> recordPut(extras.get("record"));
                 case "finish" -> { device.armUsbDebuggingOff(); yield ok("true"); }
                 default -> refuse("unknown-method");
             };
@@ -78,25 +70,6 @@ final class Provisioning {
         if (!"idle".equals(current)) return current;
         return "active".equals(device.connectionPhase()) ? "connected" : "idle";
     }
-    private Result recordGet() throws Exception {
-        JSONObject stored = device.readRecord();
-        if (stored == null || !stored.has("json")) return refuse("no-record");
-        byte[] raw = stored.getString("json").getBytes(StandardCharsets.UTF_8);
-        return ok("true").with("record", Base64.getUrlEncoder().withoutPadding().encodeToString(raw));
-    }
-    private Result recordPut(String record) throws Exception {
-        if (record == null) return refuse("bad-record");
-        if (record.getBytes(StandardCharsets.UTF_8).length > RECORD_LIMIT) return refuse("record-too-large");
-        try {
-            // Android's org.json stops after the first value: refuse anything after the object.
-            org.json.JSONTokener tokens = new org.json.JSONTokener(record);
-            if (!(tokens.nextValue() instanceof JSONObject) || tokens.nextClean() != 0) return refuse("bad-record");
-        } catch (org.json.JSONException e) { return refuse("bad-record"); }
-        // Kept as the exact text the installer sent, so it comes back byte for byte.
-        device.writeRecord(new JSONObject().put("json", record));
-        return ok("true");
-    }
-
     static final class Result extends LinkedHashMap<String, String> {
         Result with(String key, String value) { put(key, value); return this; }
     }

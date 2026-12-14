@@ -38,6 +38,8 @@ final class Coordinator {
         operation = new SingleOperation(worker, r -> main.post(r));
         controller = new TransitionController(context);
         controller.progress = resource -> main.post(() -> { progressResource = resource; changed(); });
+        // USB Undo and its setup record are gone (0.3.0): drop a copy an older setup left here.
+        controller.state.delete("setup-record");
     }
     void localeChanged(String languageTags) {
         if (!locale.equals(languageTags)) { locale = languageTags; message = ""; statusError = ""; endpointError = ""; }

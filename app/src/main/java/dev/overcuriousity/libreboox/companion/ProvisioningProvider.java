@@ -42,8 +42,6 @@ public final class ProvisioningProvider extends ContentProvider {
                 return journal == null ? null : journal.optString("phase");
             }
             public boolean start(String base, String code, Provisioning.Done done) { return coordinator.provision(base, code, done); }
-            public JSONObject readRecord() throws Exception { return state.read("setup-record"); }
-            public void writeRecord(JSONObject value) throws Exception { state.write("setup-record", value); }
             public void armUsbDebuggingOff() throws Exception { UsbDebugging.arm(UsbDebuggingSwitch.device(context, state)); }
             public void disarmUsbDebuggingOff() throws Exception { UsbDebugging.disarm(UsbDebuggingSwitch.device(context, state)); }
             public String reason(Exception e) {
