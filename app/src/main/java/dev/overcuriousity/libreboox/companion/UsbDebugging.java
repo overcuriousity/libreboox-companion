@@ -10,6 +10,8 @@ import org.json.JSONObject;
  */
 final class UsbDebugging {
     enum Outcome { NOT_ARMED, WAITING_FOR_REBOOT, OFF, STILL_ON }
+    /** The home screen's line: none, the switch-off failed (STILL_ON), or adb is on and nothing will switch it off (ON). */
+    enum Notice { NONE, STILL_ON, ON }
     interface Device {
         /** Settings.Global.BOOT_COUNT, or -1 when unknown. */
         int bootCount();
@@ -55,6 +57,18 @@ final class UsbDebugging {
             }
             d.writeFlag(new JSONObject().put(NOTICE, true));
             return Outcome.STILL_ON;
+        }
+    }
+
+    /**
+     * STILL_ON as {@link #stillOn}. ON when adb is on and nothing is armed: a setup that failed or was
+     * cut off before libreboox's finish, or the owner's own session. A switch-off waiting for its
+     * reboot says nothing.
+     */
+    static Notice notice(Device d) throws Exception {
+        synchronized (LOCK) {
+            if (stillOn(d)) return Notice.STILL_ON;
+            return d.flag() == null && d.adbEnabled() != 0 ? Notice.ON : Notice.NONE;
         }
     }
 

@@ -84,33 +84,42 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         ConnectionState state = coordinator.connection;
         operation.setText(coordinator.busy() ? getString(coordinator.progressResource == 0 ? R.string.status_working : coordinator.progressResource) : coordinator.message);
         operation.setVisibility(operation.length() == 0 ? View.GONE : View.VISIBLE);
+        if (!coordinator.busy()) coordinator.messageShown();
         if (state == null) { connectionStatus.setText(R.string.progress_checking); return; }
         if (state.screen == ConnectionState.Screen.SETUP) page = "home";
         int title = switch (state.screen) {
             case SETUP, ENROLLED -> R.string.setup_heading;
-            case CONNECTED -> R.string.connected_heading;
+            // Connected on the tablet, but libreboox removed it: not a connection any more.
+            case CONNECTED -> coordinator.serverForgot ? R.string.attention_heading : R.string.connected_heading;
             case SUSPENDED, ATTENTION -> R.string.attention_heading;
         };
         connectionStatus.setText(state.screen == ConnectionState.Screen.SETUP || state.server.isEmpty() ? getString(title) : getString(R.string.heading_server, getString(title), state.server));
-        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebuggingStillOn + System.identityHashCode(coordinator.connectionRows) + System.identityHashCode(coordinator.blockHosts);
+        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.connectionRows) + System.identityHashCode(coordinator.blockHosts) + coordinator.notesCounted + coordinator.notes;
         if (key.equals(rendered)) return;
         rendered = key; content.removeAllViews();
         if ("connections".equals(page)) { button(R.string.back_home, () -> navigate("home")); connections(); blockList(); }
         else home(state);
     }
     private void home(ConnectionState state) {
-        if (coordinator.usbDebuggingStillOn) text(R.string.usb_debugging_still_on);
+        if (coordinator.usbDebugging == UsbDebugging.Notice.STILL_ON) text(R.string.usb_debugging_still_on);
+        else if (coordinator.usbDebugging == UsbDebugging.Notice.ON) text(R.string.usb_debugging_on);
         switch (state.screen) {
             case SETUP, ENROLLED -> text(R.string.setup_by_usb);
             case CONNECTED -> {
-                text(getString(R.string.sync_summary, flag(state, "notes"), flag(state, "reader")));
+                // When libreboox removed this tablet, its own text (below or in the operation line) says what to do.
+                if (!coordinator.serverForgot) text(getString(R.string.sync_summary, flag(state, "notes"), flag(state, "reader")));
             }
             case SUSPENDED -> text(R.string.attention_suspended);
             case ATTENTION -> text(R.string.attention_explanation);
         }
+        if (coordinator.notesCounted) {
+            NoteCount notes = coordinator.notes;
+            text(getString(R.string.notes_on_tablet, notes == null ? getString(R.string.state_unknown) : String.valueOf(notes.notebooks)));
+        }
         if (!coordinator.statusError.isEmpty()) text(coordinator.statusError);
-        if (!coordinator.endpointError.isEmpty()) text(coordinator.endpointError);
-        if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED)
+        // Shown once: a failed Check connections may have put the same text in the operation line.
+        if (!coordinator.endpointError.isEmpty() && !coordinator.endpointError.equals(coordinator.message)) text(coordinator.endpointError);
+        if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot)
             button(R.string.check_connections, () -> navigate("connections"));
         if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, 48, this::confirmUnenroll);
         small(getString(R.string.disclaimer));

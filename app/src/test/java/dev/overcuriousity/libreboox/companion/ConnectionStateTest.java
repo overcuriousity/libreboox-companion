@@ -23,7 +23,7 @@ public class ConnectionStateTest {
         }
     }
     @Test public void interruptionRequiresRecoveryEvenWithMatchingLiveAccount() throws Exception {
-        for (String phase : new String[]{"prepared", "login_requested", "authenticated", "enable_requested", "failed", "restore_requested", "needs_signin"}) {
+        for (String phase : new String[]{"prepared", "login_requested", "authenticated", "enable_requested", "failed", "restore_requested"}) {
             ConnectionState state = new ConnectionState(active().put("phase", phase));
             assertEquals(phase, ConnectionState.Screen.ATTENTION, state.screen);
             assertTrue(state.canRestore); assertFalse(state.canEnable());
@@ -44,6 +44,25 @@ public class ConnectionStateTest {
         ConnectionState state = new ConnectionState(snapshot);
         assertEquals(ConnectionState.Screen.SETUP, state.screen); assertFalse(state.canRestore);
         assertEquals(ConnectionState.Screen.ENROLLED, new ConnectionState(snapshot.put("enrollmentReady", true)).screen);
+    }
+    @Test public void unenrollThatCouldNotSignBackInIsUnenrolled() throws Exception {
+        // needs_signin: BOOX settings restored, the previous BOOX account not signed back in.
+        ConnectionState state = new ConnectionState(active().put("phase", "needs_signin").put("hasProfile", true).put("enrollmentReady", false));
+        assertEquals(ConnectionState.Screen.SETUP, state.screen);
+        assertFalse(state.canRestore); assertFalse(state.canEndSuspension); assertFalse(state.canResume);
+    }
+    @Test public void onlyFinishedUnenrollsAndNeverConnectedCountAsUnenrolled() {
+        for (String phase : new String[]{null, "not_configured", "restored", "needs_signin"})
+            assertTrue(String.valueOf(phase), ConnectionState.unenrolled(phase));
+        for (String phase : new String[]{"prepared", "pause_requested", "paused", "configure_requested", "configured", "refresh_requested",
+                "refreshed", "switch_requested", "switched", "catalog_restore_requested", "login_requested", "authenticated",
+                "enable_requested", "active", "failed", "restore_requested", "suspended", "unknown", ""})
+            assertFalse(phase, ConnectionState.unenrolled(phase));
+    }
+    @Test public void unenrollOutcomeMessageIsTruthful() throws Exception {
+        assertEquals(R.string.unenrolled_needs_signin, Coordinator.unenrolledMessage(new JSONObject().put("phase", "needs_signin")));
+        assertEquals(R.string.restore_complete, Coordinator.unenrolledMessage(new JSONObject().put("phase", "restored")));
+        assertEquals(R.string.restore_complete, Coordinator.unenrolledMessage(null));
     }
     @Test public void initialEnrollmentCanContinueWithNoBaseline() throws Exception {
         JSONObject snapshot = new JSONObject().put("available", true).put("phase", "not_configured");

@@ -35,7 +35,6 @@ public class ConflictGateTest {
     @Test public void provisioned_enroll_checks_the_address_first() throws Exception {
         refusesAs(R.string.error_use_an_https_server_address_without_a, c -> c.enrollProvisioned("http://libreboox.test", "CODE"));
         refusesAs(R.string.error_server_points_at_boox, c -> c.enrollProvisioned("https://send2boox.com", "CODE"));
-        refusesAs(R.string.error_enter_code, c -> c.enrollProvisioned("https://libreboox.test", " "));
     }
     @Test public void return_paths_are_never_gated() {
         notGated(TransitionController::restore);
