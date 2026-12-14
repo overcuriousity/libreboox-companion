@@ -163,6 +163,7 @@
     <string name="setting_differs">(no se usa en esta tableta)</string>
     <string name="settings_no_permission">El companion no puede cambiar los ajustes de Android. Vuelve a ejecutar la configuración por USB.</string>
     <string name="attention_suspended">Un companion anterior suspendió esta tableta. Da de baja la tableta y vuelve a ejecutar la configuración por USB.</string>
+    <string name="settings_attention">Atención: la tableta no usa el valor de libreboox para %1$s. Vuelve a abrir la app para reintentarlo; si sigue igual, repite la configuración por USB.</string>
     <string name="settings_restore_failed">No se pudieron restaurar el servidor de hora y la comprobación de conectividad. Vuelve a dar de baja la tableta.</string>
     <string name="button_unenroll">Dar de baja</string>
     <string name="dialog_unenroll_title">¿Dar de baja esta tableta?</string>

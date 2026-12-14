@@ -81,4 +81,12 @@ public class ConnectionStateTest {
         assertFalse(new ConnectionState(restored).canRestore);
         assertTrue(new ConnectionState(restored.put("settingsRestoreFailed", true)).canRestore);
     }
+    /** A setting that reads back different is named on the status (spec 6.1: Attention, key named). */
+    @Test public void differingSettingsAreNamed() throws Exception {
+        assertEquals(java.util.List.of(), new ConnectionState(active()).settingsAttention);
+        JSONObject s = active().put("settings", new JSONObject().put("differing",
+            new org.json.JSONArray().put("ntp_server").put("captive_portal_https_url")));
+        assertEquals(java.util.List.of("ntp_server", "captive_portal_https_url"), new ConnectionState(s).settingsAttention);
+        assertEquals("still connected: sync and updates go on", ConnectionState.Screen.CONNECTED, new ConnectionState(s).screen);
+    }
 }

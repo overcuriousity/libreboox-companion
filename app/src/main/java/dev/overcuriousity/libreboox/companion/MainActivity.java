@@ -131,6 +131,8 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             text(getString(R.string.status_check, getString(ok ? R.string.setting_applied : R.string.setting_differs)));
         }
         if (!s.optBoolean("permission")) text(R.string.settings_no_permission);
+        else if (!state.settingsAttention.isEmpty())
+            text(getString(R.string.settings_attention, String.join(", ", state.settingsAttention)));
     }
     private String flag(ConnectionState state, String key) {
         JSONObject flags = state.snapshot.optJSONObject("flags");

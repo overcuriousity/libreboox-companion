@@ -163,6 +163,7 @@
     <string name="setting_differs">(not in use on this tablet)</string>
     <string name="settings_no_permission">The companion may not change Android settings. Run USB setup again.</string>
     <string name="attention_suspended">This tablet was suspended by an older companion. Unenroll, then run USB setup again.</string>
+    <string name="settings_attention">Attention: the tablet does not use libreboox\'s value for %1$s. Open the app again to retry; if it stays, run USB setup again.</string>
     <string name="settings_restore_failed">The time server and connectivity check could not be put back. Unenroll again.</string>
     <string name="button_unenroll">Unenroll</string>
     <string name="dialog_unenroll_title">Unenroll this tablet?</string>
