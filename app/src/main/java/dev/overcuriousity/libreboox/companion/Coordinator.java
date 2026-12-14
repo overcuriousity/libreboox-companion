@@ -153,6 +153,27 @@ final class Coordinator {
             message = "";
         });
     }
+    /** The block list as shown on Check connections; null before it was loaded. */
+    java.util.List<String> blockHosts;
+    /** Whether the time and connectivity-check hosts were left out of blockHosts. */
+    boolean blockHidesSettingHosts;
+    /** Loads libreboox's block list and its setting hosts; read-only, nothing changes on the tablet. */
+    void loadBlockList() {
+        run(R.string.progress_checking_server, () -> {
+            JSONObject profile = controller.state.read("profile");
+            String base = profile == null ? "" : profile.optString("serverURL");
+            String token = profile == null ? "" : profile.optString("companionToken");
+            if (base.isEmpty() || token.isEmpty()) throw new UserError(R.string.error_enroll_this_device_first);
+            java.util.List<String> settingHosts = new java.util.ArrayList<>();
+            JSONArray raw = ServerClient.reference(base, token).optJSONArray("settingHosts");
+            for (int i = 0; raw != null && i < raw.length(); i++) settingHosts.add(raw.optString(i));
+            java.util.List<String> all = BlockList.parse(ServerClient.blocklist(base));
+            JSONObject settings = controller.localStatus().optJSONObject("settings");
+            boolean applied = settings != null && settings.optBoolean("applied");
+            blockHosts = BlockList.visible(all, settingHosts, applied);
+            blockHidesSettingHosts = blockHosts.size() < all.size();
+        });
+    }
     private String error(Exception e) {
         Throwable cause = e;
         for (int depth = 0; cause != null && depth < 32; depth++, cause = cause.getCause()) {

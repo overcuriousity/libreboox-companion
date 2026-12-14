@@ -2,6 +2,10 @@ package dev.overcuriousity.libreboox.companion;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -56,7 +60,12 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (!"home".equals(page)) navigate("home"); else super.onBackPressed();
     }
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density); }
-    private void navigate(String target) { page = target; rendered = ""; changed(); }
+    private void navigate(String target) {
+        page = target; rendered = "";
+        if ("connections".equals(target)) coordinator.loadBlockList();
+        changed();
+    }
+    private static final int SAVE_BLOCK_LIST = 1;
     private void text(String value) {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(17); view.setPadding(0, dp(8), 0, dp(8)); content.addView(view);
     }
@@ -81,10 +90,10 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             case SUSPENDED, ATTENTION -> R.string.attention_heading;
         };
         connectionStatus.setText(state.screen == ConnectionState.Screen.SETUP || state.server.isEmpty() ? getString(title) : getString(R.string.heading_server, getString(title), state.server));
-        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebuggingStillOn + System.identityHashCode(coordinator.connectionRows);
+        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebuggingStillOn + System.identityHashCode(coordinator.connectionRows) + System.identityHashCode(coordinator.blockHosts);
         if (key.equals(rendered)) return;
         rendered = key; content.removeAllViews();
-        if ("connections".equals(page)) { button(R.string.back_home, () -> navigate("home")); connections(); }
+        if ("connections".equals(page)) { button(R.string.back_home, () -> navigate("home")); connections(); blockList(); }
         else home(state);
     }
     private void home(ConnectionState state) {
@@ -133,6 +142,36 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             .setNegativeButton(R.string.action_cancel, null).create();
         dialog.setOnDismissListener(d -> dialog = null);
         dialog.show();
+    }
+    /** The hosts to block on the tablet, with Copy and Save as file. */
+    private void blockList() {
+        TextView head = new TextView(this); head.setText(R.string.block_list_heading); head.setTextSize(22); head.setPadding(0, dp(24), 0, dp(4)); content.addView(head);
+        text(R.string.block_list_explanation);
+        java.util.List<String> hosts = coordinator.blockHosts;
+        if (hosts == null) { button(R.string.block_list_load, coordinator::loadBlockList); return; }
+        if (coordinator.blockHidesSettingHosts) text(R.string.block_list_setting_hosts_hidden);
+        TextView list = new TextView(this); list.setText(BlockList.text(hosts)); list.setTypeface(Typeface.MONOSPACE); list.setTextSize(15);
+        list.setTextIsSelectable(true); list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
+        button(R.string.block_list_copy, () -> {
+            ClipboardManager clip = getSystemService(ClipboardManager.class);
+            clip.setPrimaryClip(ClipData.newPlainText(getString(R.string.block_list_heading), BlockList.text(hosts)));
+            coordinator.showMessage(getString(R.string.block_list_copied));
+        });
+        button(R.string.block_list_save, () -> {
+            Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "libreboox-blocklist.txt");
+            startActivityForResult(save, SAVE_BLOCK_LIST);
+        });
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        java.util.List<String> hosts = coordinator.blockHosts;
+        if (request != SAVE_BLOCK_LIST || result != RESULT_OK || data == null || data.getData() == null || hosts == null) return;
+        try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+            if (out == null) throw new java.io.IOException("no stream");
+            out.write(BlockList.text(hosts).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            coordinator.showMessage(getString(R.string.block_list_saved));
+        } catch (Exception e) { coordinator.showMessage(getString(R.string.block_list_save_failed)); }
     }
     // libreboox's judgement of the last measurement: one block per row, its lines, and how it is set.
     private void connections() {
