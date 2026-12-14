@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Source strings (English). Product names (libreboox Companion, libreboox, BOOX, ksync) are never translated. -->
+<!-- Source strings (English). Product names (libreboox, BOOX, ksync) are never translated. -->
 <resources>
-    <string name="app_name" translatable="false">libreboox Companion</string>
+    <string name="app_name" translatable="false">libreboox</string>
     <!-- Screen -->
     <string name="action_cancel">Cancel</string>
     <string name="endpoints_current">Endpoints already match the server. Nothing to update.</string>
@@ -20,7 +20,7 @@
     <string name="error_a_transition_already_exists_use_return_to">A transition already exists; use Return to previous server</string>
     <string name="error_account_cache_changed_before_login_snapshot_preserved">Account cache changed before login; snapshot preserved</string>
     <string name="error_account_cache_changed_during_restoration_snapshot_preserved">Account cache changed during restoration; snapshot preserved</string>
-    <string name="error_account_cache_changed_outside_powersync_snapshot_preserved">Account cache changed outside libreboox Companion; snapshot preserved</string>
+    <string name="error_account_cache_changed_outside_powersync_snapshot_preserved">Account cache changed outside this app; snapshot preserved</string>
     <string name="error_account_cache_restoration_failed_snapshot_preserved">Account cache restoration failed; snapshot preserved</string>
     <string name="error_account_changed_during_restoration_snapshot_preserved">Account changed during restoration; snapshot preserved</string>
     <string name="error_ambiguous_custom_account_cache_snapshot_preserved">Ambiguous custom account cache; snapshot preserved</string>
@@ -29,12 +29,12 @@
     <string name="error_another_server_is_selected_inspect_before_updating">Another server is selected; inspect before updating</string>
     <string name="error_cached_credentials_changed_before_login_snapshot_preserved">Cached credentials changed before login; snapshot preserved</string>
     <string name="error_cannot_preserve_your_current_boox_account">Cannot preserve your current BOOX account</string>
-    <string name="error_cannot_remove_powersync_marker">Cannot remove libreboox Companion marker</string>
+    <string name="error_cannot_remove_powersync_marker">Cannot remove this app\'s marker</string>
     <string name="error_cluster_switch_unsupported">Cluster switch unsupported</string>
     <string name="error_connect_to_your_enrolled_server_before_updating">Connect to your enrolled server before updating its endpoints</string>
     <string name="error_custom_account_changed_during_removal_snapshot_preserved">Custom account changed during removal; snapshot preserved</string>
-    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before">Custom endpoint changed outside libreboox Companion; inspect before restoration</string>
-    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before_2">Custom endpoint changed outside libreboox Companion; inspect before updating</string>
+    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before">Custom endpoint changed outside this app; inspect before restoration</string>
+    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before_2">Custom endpoint changed outside this app; inspect before updating</string>
     <string name="error_duplicate_cached_account_row_id">Duplicate cached account row ID</string>
     <string name="error_empty_account_callback">Empty account callback</string>
     <string name="error_empty_native_cluster_callback">Empty native cluster callback</string>
@@ -72,8 +72,8 @@
     <string name="error_native_library_changed_during_transition_synchronization_remains">Native library changed during transition; synchronization remains paused</string>
     <string name="error_native_library_unavailable">Native library unavailable</string>
     <string name="error_native_login_unsupported">Native login unsupported</string>
-    <string name="error_native_marker_changed_outside_powersync_inspect_before">Native marker changed outside libreboox Companion; inspect before updating</string>
-    <string name="error_native_marker_changed_outside_powersync_preserve_it">Native marker changed outside libreboox Companion; preserve it before restoration</string>
+    <string name="error_native_marker_changed_outside_powersync_inspect_before">Native marker changed outside this app; inspect before updating</string>
+    <string name="error_native_marker_changed_outside_powersync_preserve_it">Native marker changed outside this app; preserve it before restoration</string>
     <string name="error_native_refresh_did_not_keep_the_updated">Native refresh did not keep the updated endpoints</string>
     <string name="error_native_refresh_unavailable">BOOX\'s sync service couldn\'t refresh its server list, and the written entry didn\'t stay. Nothing else was changed.</string>
     <string name="error_native_refresh_replaced_the_enrolled_endpoints">Native refresh replaced the enrolled endpoints</string>
@@ -86,7 +86,7 @@
     <string name="error_native_service_disconnected">Native service disconnected</string>
     <string name="error_native_service_timed_out">Native service timed out</string>
     <string name="error_no_saved_previous_configuration">No saved previous configuration</string>
-    <string name="error_original_account_row_changed_outside_powersync_snapshot">Original account row changed outside libreboox Companion; snapshot preserved</string>
+    <string name="error_original_account_row_changed_outside_powersync_snapshot">Original account row changed outside this app; snapshot preserved</string>
     <string name="error_original_account_row_id_is_occupied_snapshot">Original account row ID is occupied; snapshot preserved</string>
     <string name="error_original_catalog_id_unavailable_for_repair">Original catalog ID unavailable for repair</string>
     <string name="error_other_cached_accounts_still_need_restoration_snapshot">Other cached accounts still need restoration; snapshot preserved</string>
@@ -139,7 +139,7 @@
     <string name="sync_on">enabled</string>
     <string name="sync_paused">paused</string>
     <string name="error_catalog_identity_conflict">Library entries have conflicting identities; the saved catalog has been preserved.</string>
-    <string name="error_library_restart_unavailable">This BOOX version does not offer the Library sync restart libreboox Companion expects. Open the BOOX Library and accept its sync prompt instead.</string>
+    <string name="error_library_restart_unavailable">This BOOX version does not offer the Library sync restart this app expects. Open the BOOX Library and accept its sync prompt instead.</string>
     <string name="provisioned_connected">Connected to %1$s</string>
     <string name="usb_debugging_still_on">USB debugging is still on — turn it off in Developer options</string>
     <string name="notification_channel_setup">Setup</string>
