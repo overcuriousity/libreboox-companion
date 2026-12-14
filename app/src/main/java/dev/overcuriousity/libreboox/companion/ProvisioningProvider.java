@@ -33,7 +33,7 @@ public final class ProvisioningProvider extends ContentProvider {
     }
 
     private static Provisioning.Device device(Context context) {
-        PowerSyncCoordinator coordinator = PowerSyncCoordinator.get(context);
+        Coordinator coordinator = Coordinator.get(context);
         PrivateState state = new PrivateState(context);
         return new Provisioning.Device() {
             public String installationId() throws Exception { return state.installationId(); }

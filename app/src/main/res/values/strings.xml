@@ -228,4 +228,15 @@
     <string name="connection_state_check">Check</string>
     <string name="connection_state_wrong">Wrong</string>
     <string name="connection_state_info">Info</string>
+    <string name="setup_by_usb">Set this tablet up from libreboox\'s web app (Set up tablet) over USB.</string>
+    <string name="status_time_server">Time server: %1$s %2$s</string>
+    <string name="status_check">Connectivity check: libreboox %1$s</string>
+    <string name="setting_applied">✓</string>
+    <string name="setting_differs">(not in use on this tablet)</string>
+    <string name="settings_no_permission">The companion may not change Android settings. Run USB setup again.</string>
+    <string name="attention_suspended">This tablet was suspended by an older companion. Unenroll, then run USB setup again.</string>
+    <string name="settings_restore_failed">The time server and connectivity check could not be put back. Unenroll again.</string>
+    <string name="button_unenroll">Unenroll</string>
+    <string name="dialog_unenroll_title">Unenroll this tablet?</string>
+    <string name="dialog_unenroll_message">Restores the saved BOOX configuration offline, puts the time server and connectivity check back to what they were, then tells libreboox to forget this tablet. Connecting again needs USB setup. BOOX sign-in may still be needed.</string>
 </resources>

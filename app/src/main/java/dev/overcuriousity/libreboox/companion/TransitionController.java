@@ -71,17 +71,6 @@ final class TransitionController {
    .put("enrolledClusterSelected",p!=null&&p.getJSONObject("cluster").getString("clusterId").equals(selected))
    .put("configurationMatches",installedEntryMatches(installed,entry));
  }
- void enableSync()throws Exception {conflictGuard.check();
-  storage();ConnectionState current=new ConnectionState(status());
-  if(current.screen!=ConnectionState.Screen.CONNECTED)throw new UserError(R.string.error_connection_changed);
-  progress.update(R.string.progress_enabling);enableFlags();
- }
- // Explicit request from Troubleshooting. Only on a verified connection with reading sync on.
- void restartLibrarySync()throws Exception {
-  ConnectionState current=new ConnectionState(status());
-  if(current.screen!=ConnectionState.Screen.CONNECTED||!current.readerEnabled)throw new UserError(R.string.error_connection_changed);
-  nativeIO.restartLibraryReplicator();
- }
  private void enableFlags()throws Exception {
   nativeIO.flags(new JSONObject().put("notes","true").put("reader","true"));
   JSONObject actual=nativeIO.flags();
@@ -156,7 +145,19 @@ final class TransitionController {
   syncSettings();
  }
  private void writeMarker(byte[] raw)throws Exception {AtomicFile f=new AtomicFile(marker());FileOutputStream out=f.startWrite();try{out.write(raw);out.getFD().sync();f.finishWrite(out);}catch(Exception e){f.failWrite(out);throw e;}}
- void restore()throws Exception {restore(false);}
+ /** Unenroll. A tablet an older companion left suspended is already on its previous server: finish that. */
+ void restore()throws Exception {JSONObject j=state.read("transition");if(j!=null&&"suspended".equals(j.optString("phase")))endSuspension();else restore(false);}
+ // Journal only: the native return already happened when the suspension began.
+ private void endSuspension()throws Exception {
+  JSONObject journal=state.read("transition"),before=state.read("baseline");
+  if(journal==null||before==null||!"suspended".equals(journal.optString("phase")))throw new UserError(R.string.error_connection_changed);
+  nativeIO.requireKsyncAvailable();
+  JSONObject previous=before.getJSONObject("account"),active=nativeIO.account();
+  boolean settled=previous.optBoolean("loggedIn")?active.optBoolean("loggedIn")&&previous.getString("uid").equals(active.optString("uid")):true;
+  try{restoreSettings(settingsSnapshots(),settingsStore);}catch(Exception e){journal.put("settingsRestore","failed");}
+  journal.remove("intent");phase(journal,settled?"restored":"needs_signin");
+  revokeAndNote(journal,()->state.read("profile"),ServerClient::revoke,j->state.write("transition",j));
+ }
  private void restore(boolean suspendIntent)throws Exception {nativeIO.requireKsyncAvailable();storage();JSONObject before=state.read("baseline"),journal=state.read("transition");if(before==null||journal==null)throw new UserError(R.string.error_no_saved_previous_configuration);if(java.util.Set.of("restored","suspended").contains(journal.optString("phase")))return;boolean suspend=suspendIntent||Suspension.requested(journal);String custom=journal.getString("clusterId");String original=before.getJSONObject("cluster").getString("curClusterId");JSONObject live=nativeIO.read(NativeBridge.CLUSTER);String selected=live.getString("curClusterId");if(!selected.equals(custom)&&!selected.equals(original))throw new UserError(R.string.error_another_server_is_selected_inspect_before_restoration);JSONObject installed=state.read("installed-cluster");JSONObject entry=live.getJSONObject("clusterMap").optJSONObject(custom);if(entry!=null&&installed!=null&&!installedEntryMatches(NativeEndpointSchema.expectedEntry(installed,entry,before.getJSONObject("cluster")),entry))throw new UserError(R.string.error_custom_endpoint_changed_outside_powersync_inspect_before);JSONObject installedMarker=state.read("installed-marker");if(installedMarker!=null){byte[] currentMarker=marker().isFile()?Files.readAllBytes(marker().toPath()):null;byte[] previousMarker=before.isNull("marker")?null:Base64.decode(before.getString("marker"),Base64.DEFAULT);boolean originalMarker=java.util.Arrays.equals(currentMarker,previousMarker);boolean ownedMarker=currentMarker!=null&&installedMarker.getString("sha256").equals(NativeBridge.hex(java.security.MessageDigest.getInstance("SHA-256").digest(currentMarker)));if(!originalMarker&&!ownedMarker)throw new UserError(R.string.error_native_marker_changed_outside_powersync_preserve_it);}
   // Recorded with the first mutation, so an interrupted suspension still ends as one.
   if(suspend)journal.put("intent","suspend").put("suspendedFlags",before.getJSONObject("flags"));
@@ -178,41 +179,6 @@ final class TransitionController {
  }
  /** The server was not told to forget this tablet: the owner must revoke it on libreboox. */
  static boolean revokeFailed(JSONObject journal){return journal!=null&&"failed".equals(journal.optString("revoke"));}
- // Temporary return for services only the previous server offers (BOOX Feedback).
- void suspend()throws Exception {
-  storage();nativeIO.requireKsyncAvailable();
-  if(!Suspension.canSuspend(status()))throw new UserError(R.string.error_connection_changed);
-  restore(true);
- }
- /** Reconnect with the saved enrollment. Returns whether previous-cloud sync was seen enabled meanwhile. */
- boolean resumeFromSuspension()throws Exception {conflictGuard.check();
-  storage();nativeIO.requireKsyncAvailable();
-  switch(Suspension.resume(status())) {
-   case READY -> {}
-   case OTHER_ACCOUNT -> throw new UserError(R.string.error_suspension_other_account);
-   case NO_PROFILE -> throw new UserError(R.string.error_suspension_enrollment_missing);
-   default -> throw new UserError(R.string.error_connection_changed);
-  }
-  JSONObject profile=state.read("profile");
-  // Fail before any native change if this enrollment was revoked or replaced meanwhile.
-  try{ServerClient.status(profile.getString("serverURL"),profile.getString("companionToken"));}
-  catch(Exception e){throw new UserError(R.string.error_suspension_server_check);}
-  profile.put("enrollmentAccount",nativeIO.account());state.write("profile",profile);
-  connect();
-  JSONObject journal=state.read("transition");
-  return journal!=null&&journal.optBoolean("onyxSyncObservedDuringSuspension");
- }
- // Give up the suspension without reconnecting. Journal only: no native setting changes.
- void endSuspension()throws Exception {
-  JSONObject journal=state.read("transition"),before=state.read("baseline");
-  if(journal==null||before==null||!"suspended".equals(journal.optString("phase")))throw new UserError(R.string.error_connection_changed);
-  nativeIO.requireKsyncAvailable();
-  JSONObject previous=before.getJSONObject("account"),active=nativeIO.account();
-  boolean settled=previous.optBoolean("loggedIn")?active.optBoolean("loggedIn")&&previous.getString("uid").equals(active.optString("uid")):true;
-  journal.remove("intent");phase(journal,settled?"restored":"needs_signin");
-  // Ending the suspension is the final Return: the server forgets this device (best effort).
-  revokeAndNote(journal,()->state.read("profile"),ServerClient::revoke,j->state.write("transition",j));
- }
  // Endpoint updates change only the endpoint values of the connected custom cluster: no
  // switch, no sign-in, same cluster identity. Fails closed and rolls back on any mismatch.
  JSONObject endpointPlan()throws Exception {
@@ -264,5 +230,4 @@ final class TransitionController {
   int n=plan.getJSONArray("changes").length();return context.getResources().getQuantityString(R.plurals.endpoints_updated,n,n);
  }
  private void endpointPhase(JSONObject journal,String phase)throws Exception {journal.put("phase",phase).put("updatedAt",System.currentTimeMillis());state.write("endpoint-update",journal);}
- JSONObject recoveryStatus()throws Exception {JSONObject p=state.read("profile");if(p==null)throw new UserError(R.string.error_enroll_a_server_first);return ServerClient.status(p.getString("serverURL"),p.getString("companionToken"));}
 }
