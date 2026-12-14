@@ -242,6 +242,39 @@ final class PowerSyncCoordinator {
     void updateEndpoints() {
         run(R.string.progress_updating, () -> { message = controller.applyEndpointUpdate(); endpointChanges = 0; }, false);
     }
+    /** libreboox's judged rows from the last Check connections; null before one. */
+    org.json.JSONArray connectionRows;
+    /**
+     * Measures the hosts and settings libreboox's reference names (DNS lookup and a TCP connect,
+     * nothing sent), with the cluster entry the tablet uses, and sends the facts to libreboox.
+     */
+    void checkConnections() {
+        run(R.string.progress_checking_connections, () -> {
+            JSONObject profile = controller.state.read("profile");
+            String base = profile == null ? "" : profile.optString("serverURL");
+            String token = profile == null ? "" : profile.optString("companionToken");
+            if (base.isEmpty() || token.isEmpty()) throw new UserError(R.string.error_enroll_this_device_first);
+            JSONObject reference = ServerClient.reference(base, token);
+            JSONObject cluster;
+            try { cluster = ConnectionProbe.flatCluster(controller.nativeIO.read(NativeBridge.CLUSTER)); }
+            catch (Exception e) { cluster = null; }
+            java.util.Map<String, String> settings = new java.util.HashMap<>();
+            org.json.JSONArray keys = reference.optJSONArray("settings");
+            for (int i = 0; keys != null && i < keys.length(); i++) {
+                String key = keys.optString(i, "");
+                if (!key.matches("[a-z_]{1,64}")) continue;
+                try {
+                    String value = android.provider.Settings.Global.getString(context.getContentResolver(), key);
+                    if (value != null) settings.put(key, value.length() > 500 ? value.substring(0, 500) : value);
+                } catch (SecurityException e) { settings.put(key, "?unreadable"); }
+            }
+            String host = java.net.URI.create(base).getHost();
+            JSONObject report = ConnectionProbe.measure(reference, host, cluster, settings, System.currentTimeMillis(),
+                ConnectionProbe.SYSTEM_RESOLVER, ConnectionProbe.SOCKET);
+            connectionRows = ServerClient.probe(base, token, report).getJSONArray("rows");
+            message = "";
+        }, false);
+    }
     void recoveryStatus() {
         run(R.string.progress_checking_server, () -> { message = controller.recoveryStatus().optString("summary", text(R.string.recovery_status_default)); }, false);
     }

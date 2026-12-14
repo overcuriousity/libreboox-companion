@@ -28,7 +28,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # The ubuntu-latest image ships an Android SDK (ANDROID_HOME); Gradle installs missing platform packages from it.
-      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - run: ./gradlew :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug
 
   shellcheck:
     runs-on: ubuntu-latest
