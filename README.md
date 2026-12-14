@@ -24,7 +24,7 @@ Requires Android 11 (API 30) or later.
 Build and test (JDK 17):
 
     export JAVA_HOME=$HOME/.local/share/jdks/jdk-17.0.21.1+2 ANDROID_HOME=$HOME/Android/Sdk
-    ./gradlew :app:testDebugUnitTest :app:lintDebug
+    ./gradlew :app:testReleaseUnitTest :app:lintDebug
     ./gradlew :app:assembleRelease
 
 Release signing reads `~/.local/share/libreboox-companion/signing/app.properties`
