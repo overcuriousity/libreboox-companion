@@ -1,9 +1,9 @@
 # libreboox Companion
 
 Android app (Java) that points a BOOX tablet's vendor-cloud settings at the
-owner's self-hosted server, libreboox. It enrolls with the server using a single-use
-code, configures the stock sync service, and restores the previous configuration
-offline. Derived from AragonitePowerSync (Apache-2.0); see `NOTICE`.
+owner's self-hosted server, libreboox. libreboox's USB setup enrolls it with the server and
+connects the stock sync service; Unenroll restores the previous configuration offline.
+Derived from AragonitePowerSync (Apache-2.0); see `NOTICE`.
 
 libreboox is an independent project, not affiliated with or endorsed by Onyx
 International. BOOX is a trademark of Onyx International.
@@ -13,9 +13,9 @@ International. BOOX is a trademark of Onyx International.
 The tablet is set up over USB from libreboox's web app (Devices, Set up tablet; Chromium over
 WebUSB, or `libreboox-setup.sh` with adb in other browsers). It installs this app, grants what it
 needs, enrolls it with libreboox and connects it, then switches USB debugging off after a restart.
-Nothing is typed on the tablet. The companion is not uploaded: every libreboox release bundles the
-release-signed APK (see Release below). Entering libreboox's address and an enrollment code in the
-app still works as a fallback.
+Nothing is typed on the tablet, and USB setup is the only way to enroll: the app has no address or
+code form. The companion is not uploaded: every libreboox release bundles the release-signed APK
+(see Release below).
 
 Renamed from Quire Companion (2026-12-12); no old name is accepted anywhere.
 
@@ -47,10 +47,6 @@ this APK. `JAVA_HOME`, `ANDROID_HOME`, `BUILD_TOOLS` and `GRADLE_FLAGS` (e.g. `-
 the defaults. Release notes come from `CHANGELOG.md` (`## [VERSION]`) when it has a section.
 
 Not copied from AragonitePowerSync: the diagnostic probe module, experiments,
-scripts, tests, design notes and docs. Background on the native BOOX interfaces
-lives in the AragonitePowerSync repository's `docs/`.
-
-Behaviour is currently identical to PowerSync 0.6.0 apart from names and strings;
-the libreboox-specific changes follow in later tasks.
+scripts, tests, design notes and docs.
 
 Licence: Apache-2.0 (`LICENSE`).
