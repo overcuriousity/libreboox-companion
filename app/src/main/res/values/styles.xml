@@ -1,1 +1,30 @@
-<resources><style name="LibrebooxCompanionTheme" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:textColorPrimary">#000000</item><item name="android:textColorSecondary">#333333</item><item name="android:fontFamily">sans</item><item name="android:colorAccent">#000000</item><item name="android:windowLightStatusBar">true</item><item name="android:statusBarColor">#FFFFFF</item><item name="android:navigationBarColor">#FFFFFF</item><item name="android:windowLightNavigationBar">true</item><item name="android:windowBackground">#FFFFFF</item></style></resources>
+<resources>
+    <!-- E-paper: black on white only, no grey text, no shadows or animations (they ghost on the panel). -->
+    <style name="LibrebooxCompanionTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:textColor">#000000</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="android:textColorTertiary">#000000</item>
+        <item name="android:textColorHint">#000000</item>
+        <item name="android:textColorLink">#000000</item>
+        <item name="android:textColorHighlight">#000000</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#000000</item>
+        <item name="android:colorControlNormal">#000000</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:alertDialogTheme">@style/LibrebooxDialog</item>
+    </style>
+    <style name="LibrebooxDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:textColor">#000000</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#000000</item>
+        <item name="android:colorAccent">#000000</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

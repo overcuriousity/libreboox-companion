@@ -39,9 +39,9 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             return insets;
         });
         scroll.addView(root); setContentView(scroll);
-        TextView title = new TextView(this); title.setText(R.string.app_name); title.setTextSize(30); root.addView(title);
-        connectionStatus = new TextView(this); connectionStatus.setTextSize(19); connectionStatus.setPadding(0, pad, 0, pad); root.addView(connectionStatus);
-        operation = new TextView(this); operation.setTextSize(16); root.addView(operation);
+        TextView title = new TextView(this); title.setText(R.string.app_name); Epaper.text(title, 32, true); root.addView(title);
+        connectionStatus = new TextView(this); Epaper.text(connectionStatus, 21, true); connectionStatus.setPadding(0, pad, 0, pad); root.addView(connectionStatus);
+        operation = new TextView(this); Epaper.text(operation, 18, false); operation.setPadding(0, 0, 0, dp(8)); root.addView(operation);
         content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); root.addView(content);
     }
     @Override protected void onResume() {
@@ -67,14 +67,16 @@ public final class MainActivity extends Activity implements Coordinator.Observer
     }
     private static final int SAVE_BLOCK_LIST = 1;
     private void text(String value) {
-        TextView view = new TextView(this); view.setText(value); view.setTextSize(17); view.setPadding(0, dp(8), 0, dp(8)); content.addView(view);
+        TextView view = new TextView(this); view.setText(value); Epaper.text(view, 19, false); view.setPadding(0, dp(8), 0, dp(8)); content.addView(view);
     }
     private void text(int resource) { text(getString(resource)); }
     private void small(String value) {
-        TextView note = new TextView(this); note.setText(value); note.setTextSize(12); note.setPadding(0, dp(16), 0, dp(8)); content.addView(note);
+        TextView note = new TextView(this); note.setText(value); Epaper.text(note, 16, false); note.setPadding(0, dp(24), 0, dp(8)); content.addView(note);
     }
-    private void button(int resource, Runnable action) {
-        Button button = new Button(this); button.setText(resource); button.setAllCaps(false);
+    private void button(int resource, Runnable action) { button(resource, 8, action); }
+    /** gapDp above the button: a wide gap keeps a destructive button away from the others. */
+    private void button(int resource, int gapDp, Runnable action) {
+        Button button = new Button(this); button.setText(resource); Epaper.button(button, gapDp);
         button.setEnabled(!coordinator.busy()); button.setOnClickListener(v -> { if (!coordinator.busy()) action.run(); }); content.addView(button);
     }
     @Override public void changed() {
@@ -119,7 +121,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (!coordinator.endpointError.isEmpty() && !coordinator.endpointError.equals(coordinator.message)) text(coordinator.endpointError);
         if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot)
             button(R.string.check_connections, () -> navigate("connections"));
-        if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, this::confirmUnenroll);
+        if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, 48, this::confirmUnenroll);
         small(getString(R.string.disclaimer));
     }
     private String flag(ConnectionState state, String key) {
@@ -133,14 +135,19 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             .setNegativeButton(R.string.action_cancel, null).create();
         dialog.setOnDismissListener(d -> dialog = null);
         dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawable(Epaper.frame(operation));
+        for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+            Button b = dialog.getButton(which);
+            if (b != null) { Epaper.text(b, 20, true); b.setAllCaps(false); b.setMinHeight(dp(56)); b.setMinimumHeight(dp(56)); b.setMinWidth(dp(120)); }
+        }
     }
     /** The hosts to block on the tablet, with Copy and Save as file. */
     private void blockList() {
-        TextView head = new TextView(this); head.setText(R.string.block_list_heading); head.setTextSize(22); head.setPadding(0, dp(24), 0, dp(4)); content.addView(head);
+        TextView head = new TextView(this); head.setText(R.string.block_list_heading); Epaper.text(head, 24, true); head.setPadding(0, dp(32), 0, dp(4)); content.addView(head);
         text(R.string.block_list_explanation);
         java.util.List<String> hosts = coordinator.blockHosts;
         if (hosts == null) { button(R.string.block_list_load, coordinator::loadBlockList); return; }
-        TextView list = new TextView(this); list.setText(BlockList.text(hosts)); list.setTypeface(Typeface.MONOSPACE); list.setTextSize(15);
+        TextView list = new TextView(this); list.setText(BlockList.text(hosts)); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         list.setTextIsSelectable(true); list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
         button(R.string.block_list_copy, () -> {
             ClipboardManager clip = getSystemService(ClipboardManager.class);
@@ -180,7 +187,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             if (row == null) continue;
             TextView head = new TextView(this);
             head.setText(getString(R.string.connections_row, row.optString("label"), getString(stateText(row.optString("state")))));
-            head.setTextSize(18); head.setPadding(0, dp(16), 0, dp(4)); content.addView(head);
+            Epaper.text(head, 20, true); head.setPadding(0, dp(24), 0, dp(4)); content.addView(head);
             JSONArray lines = row.optJSONArray("lines");
             StringBuilder body = new StringBuilder();
             for (int j = 0; lines != null && j < lines.length(); j++) {
@@ -192,7 +199,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             if (body.length() > 0) text(body.toString());
             String how = row.optString("how");
             if (!how.isEmpty()) {
-                TextView note = new TextView(this); note.setText(getString(R.string.connections_how, how)); note.setTextSize(14);
+                TextView note = new TextView(this); note.setText(getString(R.string.connections_how, how)); Epaper.text(note, 16, false);
                 note.setPadding(0, 0, 0, dp(8)); content.addView(note);
             }
         }
