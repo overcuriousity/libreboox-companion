@@ -5,6 +5,11 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+### Changed
+- The app is called **libreboox** on the tablet (was libreboox Companion); messages say "this app".
+- Made for the e-paper screen: all text black on white, larger type, full-width buttons at least 64 dp tall with a thick outline, shown inverted while pressed and dashed while unavailable; **Unenroll** sits apart from the other buttons. No shadows, ripples, dimming or window animations.
+- The "cannot confirm this connection" message no longer points at the Troubleshooting page removed in 0.3.0.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
