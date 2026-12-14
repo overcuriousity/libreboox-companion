@@ -16,17 +16,16 @@ public class ServerClientTest {
         String base="https://libreboox.test";
         assertEquals(base+"/api/v1/companion/enroll",ServerClient.url(base,"enroll"));
         assertEquals(base+"/api/v1/companion/endpoints",ServerClient.url(base,"endpoints"));
-        assertEquals(base+"/api/v1/companion/status",ServerClient.url(base,"status"));
         assertEquals(base+"/api/v1/companion/revoke",ServerClient.url(base,"revoke"));
         assertEquals(base+"/api/v1/companion/reference",ServerClient.url(base,"reference"));
         assertEquals(base+"/api/v1/companion/probe",ServerClient.url(base,"probe"));
     }
     @Test public void https_still_required() throws Exception {
-        for(String call:new String[]{"redeem","endpoints","status"}){
+        for(String call:new String[]{"redeem","endpoints","reference"}){
             try{
                 if(call.equals("redeem"))ServerClient.redeem("http://libreboox.test","CODE","inst","dev");
                 else if(call.equals("endpoints"))ServerClient.endpoints("http://libreboox.test","t");
-                else ServerClient.status("http://libreboox.test","t");
+                else ServerClient.reference("http://libreboox.test","t");
                 fail(call);
             }catch(UserError e){assertEquals(R.string.error_https_required,e.message);}
         }
@@ -83,6 +82,19 @@ public class ServerClientTest {
         assertEquals("failed",ServerClient.revokeEnrollmentFrom(()->{throw new java.io.IOException("unreadable state");},(b,t)->true));
         assertEquals("none",ServerClient.revokeEnrollmentFrom(()->null,(b,t)->true));
         assertEquals("none",ServerClient.revokeEnrollmentFrom(org.json.JSONObject::new,(b,t)->true));
+    }
+    @Test public void a_401_to_the_tablets_token_means_libreboox_forgot_it() {
+        UserError forgot=ServerClient.httpError(401,true);
+        assertEquals(R.string.error_server_forgot_tablet,forgot.message);
+        assertTrue(ServerClient.forgotten(forgot));
+        assertTrue(ServerClient.forgotten(new java.io.IOException("wrapped",forgot)));
+        // Without a token (enrollment) a 401 is an ordinary HTTP failure.
+        UserError plain=ServerClient.httpError(401,false);
+        assertEquals(R.string.error_server_http_status,plain.message);assertEquals(401,plain.args[0]);
+        assertFalse(ServerClient.forgotten(plain));
+        assertFalse(ServerClient.forgotten(ServerClient.httpError(403,true)));
+        assertFalse(ServerClient.forgotten(ServerClient.httpError(500,true)));
+        assertFalse(ServerClient.forgotten(null));
     }
     @Test public void unreachable_server_revoke_is_false_not_thrown() {
         assertFalse(ServerClient.revoke("http://libreboox.test","tok"));

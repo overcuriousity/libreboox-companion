@@ -17,7 +17,7 @@
     <string name="error_a_previous_endpoint_update_was_interrupted_inspect">A previous endpoint update was interrupted; inspect before updating again</string>
     <string name="error_uninstall_powersync">Uninstall PowerSync first.</string>
     <string name="error_server_points_at_boox">This server points the tablet at BOOX or Onyx. Every address must be your libreboox server; check its public address and try again.</string>
-    <string name="error_a_transition_already_exists_use_return_to">A transition already exists; use Return to previous server</string>
+    <string name="error_a_transition_already_exists_use_return_to">This tablet is already connected, or an earlier connection is unfinished. Press Unenroll, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="error_account_cache_changed_before_login_snapshot_preserved">Account cache changed before login; snapshot preserved</string>
     <string name="error_account_cache_changed_during_restoration_snapshot_preserved">Account cache changed during restoration; snapshot preserved</string>
     <string name="error_account_cache_changed_outside_powersync_snapshot_preserved">Account cache changed outside libreboox Companion; snapshot preserved</string>
@@ -39,8 +39,8 @@
     <string name="error_empty_account_callback">Empty account callback</string>
     <string name="error_empty_native_cluster_callback">Empty native cluster callback</string>
     <string name="error_endpoint_is_outside_the_enrolled_server">Endpoint is outside the enrolled server</string>
-    <string name="error_enroll_again_to_preserve_your_existing_boox">Enroll again to preserve your existing BOOX library</string>
-    <string name="error_enroll_this_device_first">Enroll this device first</string>
+    <string name="error_enroll_again_to_preserve_your_existing_boox">This setup cannot keep your existing BOOX library. Run setup again over USB from libreboox\'s web app (Set up tablet).</string>
+    <string name="error_enroll_this_device_first">This tablet is not set up yet. Set it up over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="error_grant_all_files_access_before_configuring_or">Grant All Files Access before configuring or restoring native endpoints</string>
     <string name="error_https_required">HTTPS required</string>
     <string name="error_invalid_cached_account_row_id">Invalid cached account row ID</string>
@@ -94,10 +94,10 @@
     <string name="error_reader_catalog_repair_failed">Reader catalog repair failed</string>
     <string name="error_reader_catalog_unavailable">Reader catalog unavailable</string>
     <string name="error_restored_catalog_readback_differs">Restored catalog readback differs</string>
-    <string name="error_return_to_the_previous_server_before_enrolling">Return to the previous server before enrolling again</string>
+    <string name="error_return_to_the_previous_server_before_enrolling">Something of an earlier connection is still on this tablet. Press Unenroll, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="error_saved_account_outside_restoration_scope">Saved account outside restoration scope</string>
     <string name="error_saved_state_too_large">Saved state too large</string>
-    <string name="error_server_changed_the_cluster_identity_enroll_again">Server changed the cluster identity; enroll again instead</string>
+    <string name="error_server_changed_the_cluster_identity_enroll_again">libreboox changed this tablet\'s server identity. Press Unenroll, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="error_server_library_identity_differs">Server library identity differs</string>
     <string name="error_server_reply_exceeds_limit">Server reply exceeds limit</string>
     <string name="error_target_cluster_already_exists_inspect_instead_of">Target cluster already exists; inspect instead of overwriting</string>
@@ -111,7 +111,7 @@
     <string name="error_unsupported_saved_account_field">Unsupported saved account field</string>
     <string name="error_unsupported_server_profile">Unsupported server profile</string>
     <string name="error_use_an_https_server_address_without_a">Use an HTTPS server address without a path or credentials</string>
-    <string name="error_your_boox_account_changed_after_enrollment_enroll">Your BOOX account changed after enrollment; enroll again before connecting</string>
+    <string name="error_your_boox_account_changed_after_enrollment_enroll">Your BOOX account changed after enrollment. Run setup again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="progress_saving">Saving previous settings…</string>
     <string name="progress_pausing">Pausing sync…</string>
     <string name="progress_signing_in">Signing in…</string>
@@ -121,20 +121,19 @@
     <string name="progress_checking">Checking device settings…</string>
     <string name="progress_enrolling">Connecting this device…</string>
     <string name="progress_checking_server">Checking the server…</string>
-    <string name="error_connection_changed">The account or server configuration changed, or an operation needs recovery. Refresh the status and review Troubleshooting before continuing.</string>
-    <string name="error_sync_readback">Could not verify that sync is enabled. Refresh the device status before trying again.</string>
-    <string name="error_enter_code">Enter a new enrollment code from libreboox’s Connect a device page.</string>
+    <string name="error_connection_changed">The BOOX account or server configuration changed, so this app stopped. Press Unenroll, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
+    <string name="error_sync_readback">Could not verify that sync is enabled. Open the app again to retry; if this stays, press Unenroll, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="connection_complete">Connected. Notebook and reading sync are enabled. Initial synchronization may take time.</string>
-    <string name="restore_complete">Previous configuration restored. Connecting to libreboox again needs a new enrollment code. BOOX sign-in may still be needed.</string>
+    <string name="restore_complete">Unenrolled: the previous BOOX configuration is restored. To connect to libreboox again, set the tablet up over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="revoke_failed">libreboox did not confirm it forgot this tablet. Revoke it on libreboox\'s Devices page.</string>
-    <string name="operation_failed">The operation could not finish. Check your connection, refresh the device status, and review Troubleshooting before trying again.</string>
+    <string name="operation_failed">The operation could not finish. Check the network and open the app again; if this stays, press Unenroll, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="setup_heading">Connect to libreboox</string>
     <string name="connected_heading">Connected to libreboox</string>
     <string name="attention_heading">Connection needs attention</string>
     <string name="heading_server">%1$s\n%2$s</string>
     <string name="back_home">Back to connection</string>
     <string name="sync_summary">Notebook sync: %1$s\nReading sync: %2$s</string>
-    <string name="attention_explanation">libreboox Companion cannot confirm this connection. Refresh the status or review Troubleshooting. If a previous configuration was saved, you can restore it here.</string>
+    <string name="attention_explanation">This app cannot confirm this connection. Open the app again later; if this stays, press Unenroll to restore the saved BOOX configuration, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="disclaimer">libreboox is an independent project, not affiliated with or endorsed by Onyx International. BOOX is a trademark of Onyx International.</string>
     <string name="sync_on">enabled</string>
     <string name="sync_paused">paused</string>
@@ -168,4 +167,7 @@
     <string name="block_list_copied">Block list copied.</string>
     <string name="block_list_saved">Block list saved.</string>
     <string name="block_list_save_failed">The block list could not be saved.</string>
+    <string name="unenrolled_needs_signin">Unenrolled: the BOOX settings are restored, but the BOOX account is not as before. Sign in to a BOOX account in BOOX settings if you want one. To connect to libreboox again, set the tablet up over USB from libreboox\'s web app (Set up tablet).</string>
+    <string name="error_server_forgot_tablet">libreboox no longer knows this tablet (it was removed there). Press Unenroll, then set it up again over USB.</string>
+    <string name="usb_debugging_on">USB debugging is on. Turn it off in Developer options when you no longer need it.</string>
 </resources>

@@ -15,12 +15,16 @@ public class ProvisioningTest {
     /** Records every touch so a refused caller can be shown to have changed (and read) nothing. */
     private static class Fake implements Provisioning.Device {
         final List<String> touched = java.util.Collections.synchronizedList(new ArrayList<>());
-        String phase;
+        String phase, conflict;
+        Provisioning.Connection connection = Provisioning.Connection.CONNECTED;
+        String askedBase;
         boolean armed, busy;
         String startedBase, startedCode;
         Provisioning.Done done;
         public String installationId() { touched.add("installationId"); return "6f1c2a8e-1d2b-4c3d-9e8f-0a1b2c3d4e5f"; }
         public String connectionPhase() { touched.add("phase"); return phase; }
+        public Provisioning.Connection connection(String base) { touched.add("connection"); askedBase = base; return connection; }
+        public String conflictingPackage() { touched.add("conflict"); return conflict; }
         public boolean start(String base, String code, Provisioning.Done d) {
             touched.add("start"); if (busy) return false;
             startedBase = base; startedCode = code; done = d; busy = true; return true;
@@ -77,13 +81,56 @@ public class ProvisioningTest {
         Map<String, String> r = as(SHELL, device).call("provision", extras("url", "https://libreboox.example", "code", "  "));
         assertEquals("missing-code", r.get("reason")); assertNull(device.startedCode);
     }
-    @Test public void provision_refuses_while_a_connection_exists() {
-        for (String phase : new String[]{"active", "suspended", "failed", "prepared"}) {
-            Fake device = new Fake(); device.phase = phase;
-            Map<String, String> r = as(SHELL, device).call("provision", extras("url", "https://libreboox.example", "code", "ABCDEF"));
-            assertEquals(phase, "false", r.get("ok")); assertEquals(phase, "connected-already", r.get("reason"));
-            assertEquals(phase, r.get("phase")); assertNull(device.startedCode);
+    private static Map<String, String> provision(Fake device) {
+        return as(SHELL, device).call("provision", extras("url", "https://libreboox.example", "code", "ABCDEF"));
+    }
+    @Test public void connected_already_only_for_a_live_connection_to_this_server() {
+        Fake device = new Fake(); device.phase = "active";
+        Map<String, String> r = provision(device);
+        assertEquals("false", r.get("ok")); assertEquals("connected-already", r.get("reason")); assertEquals("active", r.get("phase"));
+        assertEquals("https://libreboox.example", device.askedBase); assertNull(device.startedCode);
+    }
+    @Test public void an_active_journal_that_is_not_a_live_connection_needs_unenroll() {
+        for (Provisioning.Connection c : new Provisioning.Connection[]{Provisioning.Connection.NOT_CONFIRMED, Provisioning.Connection.OTHER_SERVER}) {
+            Fake device = new Fake(); device.phase = "active"; device.connection = c;
+            Map<String, String> r = provision(device);
+            assertEquals(c.name(), "needs-unenroll", r.get("reason")); assertEquals("active", r.get("phase"));
+            assertNull(r.get("forgotten")); assertNull(device.startedCode);
         }
+    }
+    @Test public void a_tablet_libreboox_removed_needs_unenroll_and_says_so() {
+        Fake device = new Fake(); device.phase = "active"; device.connection = Provisioning.Connection.FORGOTTEN;
+        Map<String, String> r = provision(device);
+        assertEquals("needs-unenroll", r.get("reason")); assertEquals("active", r.get("phase")); assertEquals("true", r.get("forgotten"));
+        assertNull(device.startedCode);
+    }
+    @Test public void every_unfinished_or_failed_phase_needs_unenroll_never_connected_already() {
+        for (String phase : new String[]{"prepared", "pause_requested", "paused", "configure_requested", "configured", "refresh_requested",
+                "refreshed", "switch_requested", "switched", "catalog_restore_requested", "login_requested", "authenticated",
+                "enable_requested", "failed", "restore_requested", "suspended", "something_new"}) {
+            Fake device = new Fake(); device.phase = phase;
+            Map<String, String> r = provision(device);
+            assertEquals(phase, "false", r.get("ok")); assertEquals(phase, "needs-unenroll", r.get("reason"));
+            assertEquals(phase, r.get("phase")); assertNull(device.startedCode);
+            // Only an active journal is worth asking the live tablet and the server about.
+            assertFalse(phase, device.touched.contains("connection"));
+        }
+    }
+    @Test public void an_unenroll_that_could_not_sign_back_in_may_be_set_up_again() {
+        Fake device = new Fake(); device.phase = "needs_signin";
+        assertEquals("started", provision(device).get("ok")); assertEquals("ABCDEF", device.startedCode);
+    }
+    @Test public void installed_powersync_is_its_own_reason() {
+        for (String phase : new String[]{null, "active"}) {
+            Fake device = new Fake(); device.phase = phase; device.conflict = "dev.aragonite.powersync.client";
+            Map<String, String> r = provision(device);
+            assertEquals("false", r.get("ok")); assertEquals("powersync-installed", r.get("reason"));
+            assertEquals("dev.aragonite.powersync.client", r.get("package")); assertNull(device.startedCode);
+        }
+    }
+    @Test public void refusal_values_parse_from_the_bundle_line() {
+        Fake device = new Fake(); device.phase = "active"; device.connection = Provisioning.Connection.FORGOTTEN;
+        for (String v : provision(device).values()) assertFalse(v, v.matches(".*[,{}=].*"));
     }
     @Test public void provision_after_a_return_starts_with_the_normalised_origin() {
         Fake device = new Fake(); device.phase = "restored";

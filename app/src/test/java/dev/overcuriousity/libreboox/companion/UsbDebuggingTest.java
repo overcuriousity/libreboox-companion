@@ -97,6 +97,24 @@ public class UsbDebuggingTest {
         assertEquals(UsbDebugging.Outcome.STILL_ON, UsbDebugging.apply(d, false));
         assertEquals(before, d.writes); assertEquals(1, d.adb);
     }
+    @Test public void home_screen_notice_says_adb_is_on_when_nothing_will_switch_it_off() throws Exception {
+        // A setup that failed before libreboox's finish never armed the switch-off.
+        Fake d = new Fake();
+        assertEquals(UsbDebugging.Notice.ON, UsbDebugging.notice(d));
+        d.adb = 0;
+        assertEquals(UsbDebugging.Notice.NONE, UsbDebugging.notice(d));
+    }
+    @Test public void home_screen_notice_is_quiet_while_the_switch_off_waits_for_its_reboot() throws Exception {
+        Fake d = new Fake(); UsbDebugging.arm(d);
+        assertEquals(UsbDebugging.Notice.NONE, UsbDebugging.notice(d));
+    }
+    @Test public void home_screen_notice_says_still_on_after_a_failed_switch_off() throws Exception {
+        Fake d = armedThenRebooted(); d.permitted = false;
+        UsbDebugging.apply(d, true);
+        assertEquals(UsbDebugging.Notice.STILL_ON, UsbDebugging.notice(d));
+        // Frozen at boot: armed, rebooted, never applied.
+        assertEquals(UsbDebugging.Notice.STILL_ON, UsbDebugging.notice(armedThenRebooted()));
+    }
     @Test public void disarm_clears() throws Exception {
         Fake d = new Fake(); UsbDebugging.arm(d); UsbDebugging.disarm(d);
         assertNull(d.flag);

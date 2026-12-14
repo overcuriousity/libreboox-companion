@@ -5,6 +5,15 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+### Changed
+- Running USB setup again on a tablet with a failed, unfinished or suspended connection no longer counts as "already connected": the setup page is told to have the owner press **Unenroll** first. Only a tablet that is connected to that libreboox, matches it and is still known there counts as set up.
+- When libreboox has removed the tablet, the app says so ("libreboox no longer knows this tablet") instead of "Server returned HTTP 401", and offers **Unenroll**; Unenroll then no longer warns that libreboox did not confirm forgetting the tablet.
+- An Unenroll that restored the BOOX settings but could not sign the previous BOOX account back in now says exactly that, counts as unenrolled, and the tablet can be set up again over USB right away.
+- A failed USB setup's reason now shows when the app is first opened, also after a restart.
+- Messages no longer point at Troubleshooting, Refresh, Return to previous server or enrollment codes; they point at Unenroll and USB setup.
+- The home screen says when USB debugging is on and nothing will switch it off (for example after a setup that failed before it finished).
+- A tablet with PowerSync installed is refused with its own reason, before anything is checked or changed.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

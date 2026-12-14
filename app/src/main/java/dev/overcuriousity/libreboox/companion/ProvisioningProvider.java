@@ -41,6 +41,18 @@ public final class ProvisioningProvider extends ContentProvider {
                 JSONObject journal = state.read("transition");
                 return journal == null ? null : journal.optString("phase");
             }
+            public Provisioning.Connection connection(String base) throws Exception {
+                ConnectionState live = new ConnectionState(coordinator.controller.status());
+                JSONObject profile = state.read("profile");
+                if (live.screen != ConnectionState.Screen.CONNECTED || profile == null) return Provisioning.Connection.NOT_CONFIRMED;
+                if (!base.equals(profile.optString("serverURL"))) return Provisioning.Connection.OTHER_SERVER;
+                // The server running setup is the one asked: a 401 means it removed this tablet.
+                // Any other failure cannot tell, and the tablet's own settings are connected.
+                try { ServerClient.endpoints(base, profile.optString("companionToken")); }
+                catch (Exception e) { if (ServerClient.forgotten(e)) return Provisioning.Connection.FORGOTTEN; }
+                return Provisioning.Connection.CONNECTED;
+            }
+            public String conflictingPackage() { return ConflictCheck.blocking(ConflictCheck.installed(context.getPackageManager())); }
             public boolean start(String base, String code, Provisioning.Done done) { return coordinator.provision(base, code, done); }
             public void armUsbDebuggingOff() throws Exception { UsbDebugging.arm(UsbDebuggingSwitch.device(context, state)); }
             public void disarmUsbDebuggingOff() throws Exception { UsbDebugging.disarm(UsbDebuggingSwitch.device(context, state)); }
@@ -60,7 +72,7 @@ public final class ProvisioningProvider extends ContentProvider {
         // The uid check comes first inside Provisioning.call; nothing is read from extras before it.
         Map<String, String> in = new HashMap<>();
         if (Binder.getCallingUid() == Provisioning.SHELL_UID && extras != null) {
-            for (String key : new String[]{"url", "code", "record"}) {
+            for (String key : new String[]{"url", "code"}) {
                 String value = extras.getString(key);
                 if (value != null) in.put(key, value);
             }
