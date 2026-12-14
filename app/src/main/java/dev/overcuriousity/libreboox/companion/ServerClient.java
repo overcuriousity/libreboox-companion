@@ -16,6 +16,8 @@ final class ServerClient {
  // What to measure, and the measurement (answered with libreboox's judged rows).
  static JSONObject reference(String base,String token)throws Exception {return request(url(base,"reference"),"GET",null,token);}
  static JSONObject probe(String base,String token,JSONObject report)throws Exception {return request(url(base,"probe"),"POST",report,token);}
+ // The notes app's counts only (NoteCount.body); libreboox answers 204.
+ static void notes(String base,String token,JSONObject count)throws Exception {request(url(base,"notes"),"POST",count,token);}
  // Best effort: the server forgets this device; a failure here must not block going back.
  // A 401 means libreboox already forgot this tablet (removed on its Devices page): that is the goal.
  static boolean revoke(String base,String token){try{request(url(base,"revoke"),"POST",null,token);return true;}catch(Exception e){return forgotten(e);}}

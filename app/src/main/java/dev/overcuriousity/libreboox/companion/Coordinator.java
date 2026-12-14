@@ -36,6 +36,9 @@ final class Coordinator {
     private volatile boolean failureKept;
     /** libreboox's judged rows from the last Check connections; null before one. */
     JSONArray connectionRows;
+    /** The notes app's count at the last open or Check connections; null when it could not be read. */
+    volatile NoteCount notes;
+    volatile boolean notesCounted;
 
     private Coordinator(Context context) {
         this.context = context;
@@ -109,6 +112,7 @@ final class Coordinator {
                 }
                 catch (Exception e) { endpointError = error(e); serverForgot = ServerClient.forgotten(e); }
             }
+            countNotes(reachable);
             for (AutoActions.Action a : AutoActions.decide(s, changes, reachable)) {
                 switch (a) {
                     case RESUME_CONNECTION -> { controller.resumeConnection(); message = text(R.string.connection_complete); }
@@ -185,8 +189,24 @@ final class Coordinator {
             JSONObject report = ConnectionProbe.measure(reference, host, cluster, settings, System.currentTimeMillis(),
                 ConnectionProbe.SYSTEM_RESOLVER, ConnectionProbe.SOCKET);
             connectionRows = ServerClient.probe(base, token, report).getJSONArray("rows");
+            countNotes(true);
             message = "";
         });
+    }
+    /**
+     * Counts the notebooks on the tablet and, when {@code send}, gives libreboox the numbers. Best
+     * effort: an older libreboox without the route, or any failure, changes nothing shown.
+     */
+    private void countNotes(boolean send) {
+        notes = NoteCount.read(context.getContentResolver());
+        notesCounted = true;
+        if (!send) return;
+        try {
+            JSONObject profile = controller.state.read("profile");
+            String base = profile == null ? "" : profile.optString("serverURL");
+            String token = profile == null ? "" : profile.optString("companionToken");
+            if (!base.isEmpty() && !token.isEmpty()) ServerClient.notes(base, token, NoteCount.body(notes, System.currentTimeMillis()));
+        } catch (Exception ignored) { }
     }
     /** The block list as shown on Check connections; null before it was loaded. */
     java.util.List<String> blockHosts;

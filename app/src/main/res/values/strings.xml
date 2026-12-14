@@ -133,6 +133,7 @@
     <string name="heading_server">%1$s\n%2$s</string>
     <string name="back_home">Back to connection</string>
     <string name="sync_summary">Notebook sync: %1$s\nReading sync: %2$s</string>
+    <string name="notes_on_tablet">Notebooks on this tablet: %1$s</string>
     <string name="attention_explanation">This app cannot confirm this connection. Open the app again later; if this stays, press Unenroll to restore the saved BOOX configuration, then set the tablet up again over USB from libreboox\'s web app (Set up tablet).</string>
     <string name="disclaimer">libreboox is an independent project, not affiliated with or endorsed by Onyx International. BOOX is a trademark of Onyx International.</string>
     <string name="sync_on">enabled</string>

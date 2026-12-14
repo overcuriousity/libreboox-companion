@@ -133,6 +133,7 @@
     <string name="heading_server">%1$s\n%2$s</string>
     <string name="back_home">Volver a la conexión</string>
     <string name="sync_summary">Sincronización de cuadernos: %1$s\nSincronización de lectura: %2$s</string>
+    <string name="notes_on_tablet">Cuadernos en esta tableta: %1$s</string>
     <string name="attention_explanation">Esta app no puede confirmar esta conexión. Vuelve a abrir la app más tarde; si sigue igual, toca Dar de baja para restaurar la configuración BOOX guardada y luego vuelve a configurar la tableta por USB desde la app web de libreboox (Set up tablet).</string>
     <string name="disclaimer">libreboox es un proyecto independiente, sin afiliación ni respaldo de Onyx International. BOOX is a trademark of Onyx International.</string>
     <string name="sync_on">activada</string>
