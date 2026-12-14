@@ -16,7 +16,6 @@ public class ProvisioningTest {
     private static class Fake implements Provisioning.Device {
         final List<String> touched = java.util.Collections.synchronizedList(new ArrayList<>());
         String phase;
-        JSONObject record;
         boolean armed, busy;
         String startedBase, startedCode;
         Provisioning.Done done;
@@ -26,8 +25,6 @@ public class ProvisioningTest {
             touched.add("start"); if (busy) return false;
             startedBase = base; startedCode = code; done = d; busy = true; return true;
         }
-        public JSONObject readRecord() { touched.add("readRecord"); return record; }
-        public void writeRecord(JSONObject value) { touched.add("writeRecord"); record = value; }
         public void armUsbDebuggingOff() { touched.add("arm"); armed = true; }
         public void disarmUsbDebuggingOff() { touched.add("disarm"); armed = false; }
         public String reason(Exception e) { return e instanceof UserError ? "error_" + ((UserError)e).message : "unexpected"; }
@@ -40,14 +37,14 @@ public class ProvisioningTest {
     private static Provisioning as(int uid, Fake device) { return new Provisioning(() -> uid, device); }
 
     @Test public void every_method_refuses_another_app_and_touches_nothing() {
-        for (String method : new String[]{"whoami", "provision", "status", "record-get", "record-put", "finish", "no-such-method"}) {
+        for (String method : new String[]{"whoami", "provision", "status", "finish", "no-such-method"}) {
             Fake device = new Fake();
             try {
                 as(APP, device).call(method, extras("url", "https://libreboox.example", "code", "ABCDEF", "record", "{}"));
                 fail(method + " not refused");
             } catch (SecurityException expected) { }
             assertTrue(method + " touched " + device.touched, device.touched.isEmpty());
-            assertNull(device.record); assertFalse(device.armed); assertNull(device.startedCode);
+            assertFalse(device.armed); assertNull(device.startedCode);
         }
     }
     @Test public void root_is_not_the_shell() {
@@ -116,41 +113,12 @@ public class ProvisioningTest {
         Fake device = new Fake(); device.phase = "active";
         assertEquals("connected", as(SHELL, device).call("status", extras()).get("state"));
     }
-    @Test public void record_round_trips_byte_exact() throws Exception {
-        String record = "{\"v\":1, \"steps\" : [{\"id\":\"grant\",\"before\":\"a=b,c}{ é ✓\"}],\n\"x\":null}";
-        Fake device = new Fake(); Provisioning p = as(SHELL, device);
-        assertEquals("true", p.call("record-put", extras("record", record)).get("ok"));
-        // The stored form goes through JSON text, as PrivateState does.
-        device.record = new JSONObject(device.record.toString());
-        Map<String, String> r = p.call("record-get", extras());
-        assertEquals("true", r.get("ok"));
-        String encoded = r.get("record");
-        assertFalse(encoded, encoded.matches(".*[,{}=:\\s].*"));
-        assertArrayEquals(record.getBytes(StandardCharsets.UTF_8), Base64.getUrlDecoder().decode(encoded));
-    }
-    @Test public void record_get_without_a_record() {
-        Map<String, String> r = as(SHELL, new Fake()).call("record-get", extras());
-        assertEquals("false", r.get("ok")); assertEquals("no-record", r.get("reason"));
-    }
-    @Test public void record_put_refuses_bad_or_large_records() {
-        Fake device = new Fake(); Provisioning p = as(SHELL, device);
-        assertEquals("bad-record", p.call("record-put", extras("record", "not json")).get("reason"));
-        assertEquals("bad-record", p.call("record-put", extras("record", "[1,2]")).get("reason"));
-        assertEquals("bad-record", p.call("record-put", extras()).get("reason"));
-        assertEquals("bad-record", p.call("record-put", extras("record", "{} junk")).get("reason"));
-        assertEquals("bad-record", p.call("record-put", extras("record", "{\"a\":1}{\"b\":2}")).get("reason"));
-        String big = "{\"a\":\"" + "x".repeat(65536) + "\"}";
-        assertEquals("record-too-large", p.call("record-put", extras("record", big)).get("reason"));
-        assertNull(device.record);
-        String limit = "{\"a\":\"" + "x".repeat(65536 - 8) + "\"}";
-        assertEquals(65536, limit.length());
-        assertEquals("true", p.call("record-put", extras("record", limit)).get("ok"));
-    }
-    @Test public void record_put_replaces() {
-        Fake device = new Fake(); Provisioning p = as(SHELL, device);
-        p.call("record-put", extras("record", "{\"a\":1}"));
-        p.call("record-put", extras("record", "{\"b\":2}"));
-        assertArrayEquals("{\"b\":2}".getBytes(StandardCharsets.UTF_8), Base64.getUrlDecoder().decode(p.call("record-get", extras()).get("record")));
+    @Test public void record_methods_are_unknown() {
+        Provisioning p = as(SHELL, new Fake());
+        for (String method : new String[]{"record-get", "record-put"}) {
+            Map<String, String> r = p.call(method, extras("record", "{}"));
+            assertEquals(method, "false", r.get("ok")); assertEquals(method, "unknown-method", r.get("reason"));
+        }
     }
     @Test public void finish_arms_and_other_calls_disarm() {
         Fake device = new Fake(); Provisioning p = as(SHELL, device);
@@ -160,9 +128,6 @@ public class ProvisioningTest {
     @Test public void unknown_method_from_the_shell_is_a_reason() {
         Map<String, String> r = as(SHELL, new Fake()).call("nope", extras());
         assertEquals("false", r.get("ok")); assertEquals("unknown-method", r.get("reason"));
-    }
-    @Test public void record_put_allows_trailing_whitespace() {
-        assertEquals("true", as(SHELL, new Fake()).call("record-put", extras("record", "{\"a\":1}\n")).get("ok"));
     }
     @Test public void concurrent_provisions_start_once() throws Exception {
         for (int round = 0; round < 50; round++) {

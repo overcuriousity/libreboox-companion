@@ -5,6 +5,20 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- **Check connections** shows libreboox's block list with **Copy** and **Save as file**.
+
+### Changed
+- Three things only: status, **Check connections** and **Unenroll** (was Return to previous server). Refreshing the status, applying the server's endpoint changes and finishing an interrupted connection happen on their own when the app opens.
+- Unenroll also finishes a suspension an older companion left behind.
+- The time server and connectivity check stay as BOOX set them: the BOOX launcher writes both back on every start, so the companion leaves them alone. A `settings` object from an older libreboox is ignored.
+
+### Removed
+- Suspension (temporary return for BOOX Feedback), the on-tablet server and code form (setup is USB only), Troubleshooting with its buttons (refresh, check for updates, restart library sync, server recovery status, open BOOX settings, technical details), Enable sync, Grant access, Open libreboox.
+- The provider's `record-get` and `record-put` methods: libreboox no longer has USB Undo or a setup record.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

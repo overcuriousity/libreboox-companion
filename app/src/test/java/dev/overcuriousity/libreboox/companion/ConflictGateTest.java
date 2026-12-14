@@ -23,9 +23,7 @@ public class ConflictGateTest {
     @Test public void gated_methods_refuse() throws Exception {
         refuses(TransitionController::connect);
         refuses(TransitionController::resumeConnection);
-        refuses(TransitionController::resumeFromSuspension);
         refuses(TransitionController::applyEndpointUpdate);
-        refuses(TransitionController::enableSync);
         refuses(c -> c.enroll("https://libreboox.test", "CODE"));
         refuses(c -> c.enrollProvisioned("https://libreboox.test", "CODE"));
     }
@@ -41,8 +39,6 @@ public class ConflictGateTest {
     }
     @Test public void return_paths_are_never_gated() {
         notGated(TransitionController::restore);
-        notGated(TransitionController::suspend);
-        notGated(TransitionController::endSuspension);
         notGated(TransitionController::endpointPlan);
     }
 }
