@@ -181,6 +181,8 @@ final class TransitionController {
  static boolean revokeFailed(JSONObject journal){return journal!=null&&"failed".equals(journal.optString("revoke"));}
  // Endpoint updates change only the endpoint values of the connected custom cluster: no
  // switch, no sign-in, same cluster identity. Fails closed and rolls back on any mismatch.
+ /** The stored connection profile, or null. */
+ JSONObject storedProfile()throws Exception {return state.read("profile");}
  JSONObject endpointPlan()throws Exception {
   storage();nativeIO.requireKsyncAvailable();JSONObject p=state.read("profile"),j=state.read("transition");
   if(p==null||j==null||!"active".equals(j.optString("phase")))throw new UserError(R.string.error_connect_to_your_enrolled_server_before_updating);

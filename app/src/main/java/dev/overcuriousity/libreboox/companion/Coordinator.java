@@ -81,12 +81,17 @@ final class Coordinator {
         run(R.string.progress_checking, () -> {
             readStatus();
             ConnectionState s = connection;
-            int changes = 0; boolean reachable = false;
+            int changes = 0; boolean settingsChanged = false, reachable = false;
             if (s.screen == ConnectionState.Screen.CONNECTED && s.hasAccess) {
-                try { changes = controller.endpointPlan().getJSONArray("changes").length(); reachable = true; endpointError = ""; }
+                try {
+                    org.json.JSONObject plan = controller.endpointPlan();
+                    changes = plan.getJSONArray("changes").length();
+                    settingsChanged = AutoActions.settingsChanged(controller.storedProfile(), plan.optJSONObject("profile"));
+                    reachable = true; endpointError = "";
+                }
                 catch (Exception e) { endpointError = error(e); }
             }
-            for (AutoActions.Action a : AutoActions.decide(s, changes, reachable)) {
+            for (AutoActions.Action a : AutoActions.decide(s, changes, settingsChanged, reachable)) {
                 switch (a) {
                     case RESUME_CONNECTION -> { controller.resumeConnection(); message = text(R.string.connection_complete); }
                     case UPDATE_ENDPOINTS -> message = controller.applyEndpointUpdate();
