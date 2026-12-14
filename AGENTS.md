@@ -18,6 +18,7 @@ https://github.com/overcuriousity/overcuriousity-dev-manifest/tree/v2026.11.3/ma
 - `app/` the single Gradle module `:app`; package `dev.overcuriousity.libreboox.companion`.
 - `scripts/release.sh` the release script (see Commands).
 - `ConnectionProbe.java`: Check connections (DNS lookup and a bare TCP connect per host libreboox names, the active cluster entry flattened as `part.key`); libreboox judges the facts, the app only shows its rows.
+- `NoteCount.java`: counts notebooks (`type` 1) and folders (`type` 0) outside the trash (`status` 1) from the notes app's exported provider (`content://com.onyx.android.sdk.note.ContentProvider/NoteModel`, columns `type` and `status` only); the numbers go to libreboox (`POST notes`) on every open and with Check connections, best effort.
 - `app/src/main/res/values/strings.xml` source strings; every other `values-<locale>` folder must cover every string (lint enforces it).
 
 ## Commands

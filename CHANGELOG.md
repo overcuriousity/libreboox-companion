@@ -5,6 +5,9 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+### Added
+- The home screen shows "Notebooks on this tablet: n", counted from the notes app (notebooks in its trash left out; "unknown" when the notes app cannot be read). The app sends libreboox the number of notebooks and folders, never titles or content, when it opens and with **Check connections** (`POST /api/v1/companion/notes`), so libreboox's Integrations overview can compare them with what it holds. An older libreboox without that route is simply not told.
+
 ### Changed
 - Running USB setup again on a tablet with a failed, unfinished or suspended connection no longer counts as "already connected": the setup page is told to have the owner press **Unenroll** first. Only a tablet that is connected to that libreboox, matches it and is still known there counts as set up.
 - When libreboox has removed the tablet, the app says so ("libreboox no longer knows this tablet") instead of "Server returned HTTP 401", and offers **Unenroll**; Unenroll then no longer warns that libreboox did not confirm forgetting the tablet.
