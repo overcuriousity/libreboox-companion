@@ -14,18 +14,35 @@ public class TabletSettingsTest {
 
  @Test public void desiredUsesProfileValues()throws Exception {
   JSONObject d=desired();
-  assertEquals(CHECK,d.getString("captive_portal_https_url"));
-  assertEquals(CHECK,d.getString("captive_portal_http_url"));
-  assertEquals(CHECK,d.getString("captive_portal_fallback_url"));
-  assertEquals("",d.getString("captive_portal_other_fallback_urls"));
-  assertEquals("ptbtime1.ptb.de",d.getString("ntp_server"));
+  // Android 15 on the Go 10.3 takes a |-separated list of ntp:// addresses (tablet finding 2026-12-14).
+  assertEquals("ntp://ptbtime1.ptb.de|ntp://ptbtime2.ptb.de",d.getString("ntp_server"));
+  // BOOX's NetworkStack reads only this JSON setting; every probe, the fallbacks included, goes to libreboox.
+  JSONObject check=new JSONObject(d.getString("captive_portal_http_url_config"));
+  for(String list:new String[]{"captivePortalHttpUrls","captivePortalHttpsUrls","defaultCaptivePortalFallbackUrls"})
+   assertEquals(list,CHECK,check.getJSONArray(list).getString(0));
+  assertEquals(3,check.length());
   assertEquals(TabletSettings.KEYS.length,d.length());
  }
+ @Test public void ntpWithPortIsAnNtpAddress()throws Exception {
+  // A bare host:port is not valid there: Android silently falls back to time.android.com.
+  assertEquals("ntp://ntp.example.org:1234",TabletSettings.desired(settings("ntp.example.org:1234")).getString("ntp_server"));
+  assertEquals("ntp://ptbtime1.ptb.de",TabletSettings.desired(settings("ptbtime1.ptb.de")).getString("ntp_server"));
+ }
+ @Test public void quoteEscapesOnlyWhatJsonNeeds()throws Exception {
+  assertEquals("\"a/b\\\"c\\\\d\\u0001\"",TabletSettings.quote("a/b\"c\\d\u0001"));
+  assertEquals("a/b\"c\\d\u0001",new JSONArray("["+TabletSettings.quote("a/b\"c\\d\u0001")+"]").getString(0));
+ }
+ @Test public void desiredIsStableText()throws Exception {
+  // Read-back compares text: the same profile must give the same value every time.
+  assertEquals(desired().getString("captive_portal_http_url_config"),desired().getString("captive_portal_http_url_config"));
+  assertEquals("{\"captivePortalHttpUrls\":[\"https://lb.example/generate_204\"],\"captivePortalHttpsUrls\":[\"https://lb.example/generate_204\"],\"defaultCaptivePortalFallbackUrls\":[\"https://lb.example/generate_204\"]}",
+   desired().getString("captive_portal_http_url_config"));
+ }
  @Test public void snapshotMarksAbsentAndWritesNothing()throws Exception {
-  FakeStore s=new FakeStore();s.rows.put("captive_portal_https_url","https://en-ntp.boox.com/generate_204");
+  FakeStore s=new FakeStore();s.rows.put("captive_portal_http_url_config","{\"captivePortalHttpUrls\":[\"http://en-ntp.boox.com/generate_204\"]}");
   JSONObject snap=TabletSettings.snapshot(desired(),null,s);
   assertEquals(TabletSettings.ABSENT,snap.getString("ntp_server"));
-  assertEquals("https://en-ntp.boox.com/generate_204",snap.getString("captive_portal_https_url"));
+  assertEquals("{\"captivePortalHttpUrls\":[\"http://en-ntp.boox.com/generate_204\"]}",snap.getString("captive_portal_http_url_config"));
   assertEquals(0,s.puts);assertEquals(0,s.deletes);
  }
  @Test public void secondApplyKeepsFirstSnapshot()throws Exception {

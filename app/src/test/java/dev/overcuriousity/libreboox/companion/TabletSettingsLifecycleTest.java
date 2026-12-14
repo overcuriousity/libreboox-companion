@@ -21,7 +21,7 @@ public class TabletSettingsLifecycleTest {
   Holder h=new Holder();WatchingStore s=new WatchingStore(h);s.rows.put("ntp_server","ntp1.boox.com");
   TransitionController.applySettings(settings(),h,s);
   assertEquals("ntp1.boox.com",s.seenAtFirstPut.getString("ntp_server"));
-  assertEquals("ptbtime1.ptb.de",s.rows.get("ntp_server"));
+  assertEquals("ntp://ptbtime1.ptb.de",s.rows.get("ntp_server"));
  }
  @Test public void snapshotWriteFailureWritesNoSetting()throws Exception {
   Holder h=new Holder();h.failWrite=true;WatchingStore s=new WatchingStore(h);s.rows.put("ntp_server","ntp1.boox.com");
@@ -34,7 +34,7 @@ public class TabletSettingsLifecycleTest {
   TransitionController.applySettings(settings(),h,s);
   TransitionController.restoreSettings(h,s);
   assertEquals("ntp1.boox.com",s.rows.get("ntp_server"));
-  assertFalse(s.rows.containsKey("captive_portal_https_url"));
+  assertFalse(s.rows.containsKey("captive_portal_http_url_config"));
  }
  @Test public void restoreClearsSnapshotAfterSuccess()throws Exception {
   Holder h=new Holder();WatchingStore s=new WatchingStore(h);

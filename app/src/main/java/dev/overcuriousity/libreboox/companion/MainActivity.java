@@ -124,10 +124,10 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         String differs = differing == null ? "[]" : differing.toString();
         if (desired != null && desired.has(TabletSettings.NTP)) {
             boolean ok = !differs.contains("\"" + TabletSettings.NTP + "\"");
-            text(getString(R.string.status_time_server, desired.optString(TabletSettings.NTP), getString(ok ? R.string.setting_applied : R.string.setting_differs)));
+            text(getString(R.string.status_time_server, desired.optString(TabletSettings.NTP).replace("ntp://", "").replace("|", ", "), getString(ok ? R.string.setting_applied : R.string.setting_differs)));
         }
-        if (desired != null && desired.has(TabletSettings.CAPTIVE[1])) {
-            boolean ok = !differs.contains("captive_portal");
+        if (desired != null && desired.has(TabletSettings.CAPTIVE)) {
+            boolean ok = !differs.contains("\"" + TabletSettings.CAPTIVE + "\"");
             text(getString(R.string.status_check, getString(ok ? R.string.setting_applied : R.string.setting_differs)));
         }
         if (!s.optBoolean("permission")) text(R.string.settings_no_permission);

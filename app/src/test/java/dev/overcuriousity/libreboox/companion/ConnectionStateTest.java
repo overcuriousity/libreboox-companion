@@ -85,8 +85,8 @@ public class ConnectionStateTest {
     @Test public void differingSettingsAreNamed() throws Exception {
         assertEquals(java.util.List.of(), new ConnectionState(active()).settingsAttention);
         JSONObject s = active().put("settings", new JSONObject().put("differing",
-            new org.json.JSONArray().put("ntp_server").put("captive_portal_https_url")));
-        assertEquals(java.util.List.of("ntp_server", "captive_portal_https_url"), new ConnectionState(s).settingsAttention);
+            new org.json.JSONArray().put("ntp_server").put("captive_portal_http_url_config")));
+        assertEquals(java.util.List.of("ntp_server", "captive_portal_http_url_config"), new ConnectionState(s).settingsAttention);
         assertEquals("still connected: sync and updates go on", ConnectionState.Screen.CONNECTED, new ConnectionState(s).screen);
     }
 }

@@ -23,27 +23,51 @@ final class TabletSettings {
         void delete(String key) throws Exception;
     }
 
+    /** Android's time servers: a |-separated list of ntp:// addresses (Android 15). */
     static final String NTP = "ntp_server";
-    static final String[] CAPTIVE = {"captive_portal_http_url", "captive_portal_https_url", "captive_portal_fallback_url"};
-    static final String OTHER_FALLBACKS = "captive_portal_other_fallback_urls";
-    static final String[] KEYS = {NTP, CAPTIVE[0], CAPTIVE[1], CAPTIVE[2], OTHER_FALLBACKS};
+    /**
+     * BOOX's connectivity check: its NetworkStack reads only this JSON setting (http, https and
+     * fallback probe lists) and ignores Android's captive_portal_*_url settings (tablet finding,
+     * firmware 4.2 and 4.3.1).
+     */
+    static final String CAPTIVE = "captive_portal_http_url_config";
+    static final String[] KEYS = {NTP, CAPTIVE};
     /** Snapshot value for "the key had no row". Cannot be a real setting value. */
     static final String ABSENT = "\u0000absent";
 
     private TabletSettings() {}
 
-    /** libreboox's values from the profile's settings object; captive keys only with a check address. */
+    /** libreboox's values from the profile's settings object; the check only with an address. */
     static JSONObject desired(JSONObject settings) throws JSONException {
         JSONObject out = new JSONObject();
         JSONArray ntp = settings == null ? null : settings.optJSONArray("ntp");
-        if (ntp != null && ntp.length() > 0 && !ntp.optString(0, "").isEmpty()) out.put(NTP, ntp.getString(0));
+        List<String> servers = new ArrayList<>();
+        for (int i = 0; ntp != null && i < ntp.length(); i++) {
+            String h = ntp.optString(i, "");
+            // A bare host:port is invalid there (Android falls back to time.android.com): always ntp://.
+            if (!h.isEmpty()) servers.add("ntp://" + h);
+        }
+        if (!servers.isEmpty()) out.put(NTP, String.join("|", servers));
         String check = settings == null || settings.isNull("captivePortal") ? "" : settings.optString("captivePortal", "");
         if (!check.isEmpty()) {
-            for (String k : CAPTIVE) out.put(k, check);
-            // Empty: no further fallback probe goes anywhere but libreboox.
-            out.put(OTHER_FALLBACKS, "");
+            // Built as text in a fixed order, so the read-back compares equal every time. The
+            // fallbacks too: otherwise NetworkStack falls back to Google's addresses.
+            String list = "[" + quote(check) + "]";
+            out.put(CAPTIVE, "{\"captivePortalHttpUrls\":" + list + ",\"captivePortalHttpsUrls\":" + list
+                + ",\"defaultCaptivePortalFallbackUrls\":" + list + "}");
         }
         return out;
+    }
+
+    /** A JSON string the same on every platform (org.json's quote escapes "/" on Android only). */
+    static String quote(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
     }
 
     /** existing's entries, plus the live value (or ABSENT) of every desired key it lacks. Writes nothing. */
