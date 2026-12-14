@@ -106,7 +106,7 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
         boolean editing = "home".equals(page) && state.screen == ConnectionState.Screen.SETUP && !coordinator.hasDraft;
         if (editing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        String key = page + state.screen + state.snapshot.toString() + coordinator.busy() + coordinator.hasDraft + coordinator.needsFreshCode + coordinator.checking + coordinator.endpointChanges + coordinator.endpointError + coordinator.statusError + coordinator.usbDebuggingStillOn;
+        String key = page + state.screen + state.snapshot.toString() + coordinator.busy() + coordinator.hasDraft + coordinator.needsFreshCode + coordinator.checking + coordinator.endpointChanges + coordinator.endpointError + coordinator.statusError + coordinator.usbDebuggingStillOn + System.identityHashCode(coordinator.connectionRows);
         if (!key.equals(rendered)) {
             rendered = key; content.removeAllViews();
             if (!"home".equals(page)) button(R.string.back_home, () -> navigate("home"));
@@ -114,6 +114,7 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
                 case "manage" -> manage(state);
                 case "troubleshoot" -> troubleshoot(state);
                 case "details" -> details(state);
+                case "connections" -> connections();
                 default -> home(state);
             }
         }
@@ -219,6 +220,7 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
             if (state.readerEnabled) button(R.string.button_restart_library, coordinator::restartLibrarySync);
             button(R.string.button_recovery_status, coordinator::recoveryStatus);
         }
+        if (state.screen != ConnectionState.Screen.SETUP) button(R.string.check_connections, () -> navigate("connections"));
         button(R.string.button_open_settings, this::openSettings);
         button(R.string.technical_details, () -> navigate("details"));
         if (state.canRestore) returnButton(state);
@@ -235,6 +237,48 @@ public final class MainActivity extends Activity implements PowerSyncCoordinator
             flag(state, "notes"), flag(state, "reader"), s.optString("phase"), getString(s.optBoolean("hasBaseline") ? R.string.yes : R.string.no)));
         if (!coordinator.statusError.isEmpty()) text(coordinator.statusError);
         if (!coordinator.endpointError.isEmpty()) text(coordinator.endpointError);
+    }
+    // libreboox's judgement of the last measurement: one block per row, its lines, and how it is set.
+    private void connections() {
+        text(R.string.connections_explanation);
+        button(R.string.check_connections, coordinator::checkConnections);
+        org.json.JSONArray rows = coordinator.connectionRows;
+        if (rows == null) { text(R.string.connections_not_checked); return; }
+        int ok = 0, warn = 0, fail = 0;
+        for (int i = 0; i < rows.length(); i++) {
+            String s = rows.optJSONObject(i) == null ? "" : rows.optJSONObject(i).optString("state");
+            if ("ok".equals(s)) ok++; else if ("warn".equals(s)) warn++; else if ("fail".equals(s)) fail++;
+        }
+        text(getString(R.string.connections_summary, ok, warn, fail));
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row == null) continue;
+            TextView head = new TextView(this);
+            head.setText(getString(R.string.connections_row, row.optString("label"), getString(stateText(row.optString("state")))));
+            head.setTextSize(18); head.setPadding(0, dp(16), 0, dp(4)); content.addView(head);
+            org.json.JSONArray lines = row.optJSONArray("lines");
+            StringBuilder body = new StringBuilder();
+            for (int j = 0; lines != null && j < lines.length(); j++) {
+                JSONObject l = lines.optJSONObject(j);
+                if (l == null) continue;
+                if (body.length() > 0) body.append('\n');
+                body.append(getString(R.string.connections_line, getString(stateText(l.optString("state"))), l.optString("text")));
+            }
+            if (body.length() > 0) text(body.toString());
+            String how = row.optString("how");
+            if (!how.isEmpty()) {
+                TextView note = new TextView(this); note.setText(getString(R.string.connections_how, how)); note.setTextSize(14);
+                note.setPadding(0, 0, 0, dp(8)); content.addView(note);
+            }
+        }
+    }
+    private static int stateText(String state) {
+        return switch (state) {
+            case "ok" -> R.string.connection_state_ok;
+            case "warn" -> R.string.connection_state_check;
+            case "fail" -> R.string.connection_state_wrong;
+            default -> R.string.connection_state_info;
+        };
     }
     private EditText input(int hint, boolean secret, String value) {
         EditText edit = new EditText(this); edit.setHint(hint); edit.setSingleLine(true); edit.setSaveEnabled(false);

@@ -18,6 +18,8 @@ public class ServerClientTest {
         assertEquals(base+"/api/v1/companion/endpoints",ServerClient.url(base,"endpoints"));
         assertEquals(base+"/api/v1/companion/status",ServerClient.url(base,"status"));
         assertEquals(base+"/api/v1/companion/revoke",ServerClient.url(base,"revoke"));
+        assertEquals(base+"/api/v1/companion/reference",ServerClient.url(base,"reference"));
+        assertEquals(base+"/api/v1/companion/probe",ServerClient.url(base,"probe"));
     }
     @Test public void https_still_required() throws Exception {
         for(String call:new String[]{"redeem","endpoints","status"}){

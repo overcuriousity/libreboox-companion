@@ -14,6 +14,9 @@ final class ServerClient {
  static JSONObject enrollBody(String code,String installation,String nativeDevice,String model)throws JSONException {return new JSONObject().put("code",code).put("installationId",installation).put("nativeDeviceId",nativeDevice).put("model",model);}
  static JSONObject endpoints(String base,String token)throws Exception {return request(url(base,"endpoints"),"GET",null,token);}
  static JSONObject status(String base,String token)throws Exception {return request(url(base,"status"),"GET",null,token);}
+ // What to measure, and the measurement (answered with libreboox's judged rows).
+ static JSONObject reference(String base,String token)throws Exception {return request(url(base,"reference"),"GET",null,token);}
+ static JSONObject probe(String base,String token,JSONObject report)throws Exception {return request(url(base,"probe"),"POST",report,token);}
  // Best effort: the server forgets this device; a failure here must not block going back.
  static boolean revoke(String base,String token){try{request(url(base,"revoke"),"POST",null,token);return true;}catch(Exception ignored){return false;}}
  interface Revoker { boolean revoke(String base,String token); }

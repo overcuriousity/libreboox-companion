@@ -215,4 +215,16 @@
     <string name="provisioned_connected">Connected to %1$s</string>
     <string name="usb_debugging_still_on">USB debugging is still on — turn it off in Developer options</string>
     <string name="notification_channel_setup">Setup</string>
+    <string name="check_connections">Check connections</string>
+    <string name="progress_checking_connections">Checking connections…</string>
+    <string name="connections_explanation">Looks up every BOOX and third-party host libreboox lists and opens a connection to it without sending anything, reads the server entry and network settings this tablet uses, and sends the result to libreboox. libreboox compares it with what it expects; the same result is shown on its Tablet page.</string>
+    <string name="connections_not_checked">Not checked yet.</string>
+    <string name="connections_summary">%1$d as expected, %2$d to check, %3$d wrong.</string>
+    <string name="connections_row">%1$s: %2$s</string>
+    <string name="connections_line">%1$s · %2$s</string>
+    <string name="connections_how">How: %1$s</string>
+    <string name="connection_state_ok">As expected</string>
+    <string name="connection_state_check">Check</string>
+    <string name="connection_state_wrong">Wrong</string>
+    <string name="connection_state_info">Info</string>
 </resources>

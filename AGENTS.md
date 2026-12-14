@@ -17,6 +17,7 @@ https://github.com/overcuriousity/overcuriousity-dev-manifest/tree/v2026.11.3/ma
 
 - `app/` the single Gradle module `:app`; package `dev.overcuriousity.libreboox.companion`.
 - `scripts/release.sh` the release script (see Commands).
+- `ConnectionProbe.java`: Check connections (DNS lookup and a bare TCP connect per host libreboox names, the active cluster entry flattened as `part.key`); libreboox judges the facts, the app only shows its rows.
 - `app/src/main/res/values/strings.xml` source strings; every other `values-<locale>` folder must cover every string (lint enforces it).
 
 ## Commands
