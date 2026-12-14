@@ -47,4 +47,21 @@ public class TabletSettingsLifecycleTest {
   try{TransitionController.restoreSettings(h,s);fail();}catch(java.io.IOException expected){}
   assertNotNull(h.value);assertEquals("ntp1.boox.com",h.value.getString("ntp_server"));
  }
+ /** A restore that failed at Unenroll is retried by the next Unenroll, from the kept snapshot. */
+ @Test public void failedRestoreIsRetried()throws Exception {
+  Holder h=new Holder();WatchingStore s=new WatchingStore(h);s.rows.put("ntp_server","ntp1.boox.com");
+  TransitionController.applySettings(settings(),h,s);
+  JSONObject journal=new JSONObject().put("phase","restored").put("settingsRestore","failed");
+  s.failPut=true;
+  assertFalse(TransitionController.retrySettingsRestore(journal,h,s));
+  assertEquals("failed",journal.optString("settingsRestore"));
+  assertNotNull("the snapshot stays for the next try",h.value);
+  s.failPut=false;
+  assertTrue(TransitionController.retrySettingsRestore(journal,h,s));
+  assertFalse(journal.has("settingsRestore"));
+  assertEquals("ntp1.boox.com",s.rows.get("ntp_server"));
+  assertNull(h.value);
+  // Nothing failed: nothing to retry, nothing touched.
+  assertFalse(TransitionController.retrySettingsRestore(new JSONObject().put("phase","restored"),h,s));
+ }
 }

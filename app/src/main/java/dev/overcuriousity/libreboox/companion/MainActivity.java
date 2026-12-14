@@ -107,6 +107,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             case SUSPENDED -> text(R.string.attention_suspended);
             case ATTENTION -> text(R.string.attention_explanation);
         }
+        if (state.snapshot.optBoolean("settingsRestoreFailed")) text(R.string.settings_restore_failed);
         if (!coordinator.statusError.isEmpty()) text(coordinator.statusError);
         if (!coordinator.endpointError.isEmpty()) text(coordinator.endpointError);
         if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED)

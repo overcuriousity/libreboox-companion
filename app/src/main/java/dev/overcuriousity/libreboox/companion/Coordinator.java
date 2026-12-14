@@ -124,11 +124,11 @@ final class Coordinator {
         run(R.string.progress_restoring, () -> {
             controller.restore();
             JSONObject journal = controller.state.read("transition");
-            message = text(R.string.restore_complete) + revokeNotice(journal) + settingsNotice(journal);
+            // A settings restore that failed shows on the home screen until a later Unenroll succeeds.
+            message = text(R.string.restore_complete) + revokeNotice(journal);
         });
     }
     private String revokeNotice(JSONObject journal) { return TransitionController.revokeFailed(journal) ? "\n\n" + text(R.string.revoke_failed) : ""; }
-    private String settingsNotice(JSONObject journal) { return journal != null && "failed".equals(journal.optString("settingsRestore")) ? "\n\n" + text(R.string.settings_restore_failed) : ""; }
     /**
      * Measures the hosts and settings libreboox's reference names (DNS lookup and a TCP connect,
      * nothing sent), with the cluster entry the tablet uses, and sends the facts to libreboox.

@@ -75,4 +75,10 @@ public class ConnectionStateTest {
         assertTrue(new ConnectionState(active().put("hasProfile", true)).canSuspend);
         assertFalse(new ConnectionState(active()).canSuspend);
     }
+    /** After Unenroll the settings could not be put back: Unenroll stays offered to try again. */
+    @Test public void failedSettingsRestoreKeepsUnenroll() throws Exception {
+        JSONObject restored = new JSONObject().put("available", true).put("phase", "restored").put("hasBaseline", true);
+        assertFalse(new ConnectionState(restored).canRestore);
+        assertTrue(new ConnectionState(restored.put("settingsRestoreFailed", true)).canRestore);
+    }
 }

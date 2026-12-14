@@ -16,7 +16,8 @@ final class ConnectionState {
         String phase = s.optString("phase", "not_configured");
         // A finished suspension is already on the previous server; only resuming or ending it remain.
         canEndSuspension = "suspended".equals(phase);
-        canRestore = s.optBoolean("hasBaseline") && !"restored".equals(phase) && !canEndSuspension;
+        // A settings restore that failed at Unenroll keeps Unenroll offered, to try it again.
+        canRestore = s.optBoolean("hasBaseline") && (!"restored".equals(phase) || s.optBoolean("settingsRestoreFailed")) && !canEndSuspension;
         canSuspend = Suspension.canSuspend(s);
         suspendPending = s.optBoolean("suspendPending");
         resumeInterrupted = s.optBoolean("resumeInterrupted");
