@@ -5,6 +5,8 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
 ### Fixed
 - A server-address update that failed or was interrupted no longer comes back after **Unenroll** and USB setup: its record is deleted when Unenroll finishes and when a new setup enrolls the tablet. Before, the app kept showing its attention screen and every USB setup asked for Unenroll again.
 - Error messages no longer point at removed screens: they say what was (not) changed and point at **Unenroll** and USB setup; a missing All files access points at **Update the companion** over USB; "Revoke it on libreboox's Devices page" reads **Remove**.
