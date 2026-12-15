@@ -1,6 +1,6 @@
 # AGENTS.md
 
-libreboox Companion is an Android app (Java, Android Views) that points a BOOX tablet's vendor-cloud settings at the owner's self-hosted server libreboox. It is derived from AragonitePowerSync.
+libreboox Companion (shown as "libreboox" on the tablet) is an Android app (Java, Android Views) that points a BOOX tablet's vendor-cloud settings at the owner's self-hosted server libreboox. It is derived from AragonitePowerSync.
 
 ## Rules
 
@@ -19,6 +19,7 @@ https://github.com/overcuriousity/overcuriousity-dev-manifest/tree/v2026.11.3/ma
 - `scripts/release.sh` the release script (see Commands).
 - `ConnectionProbe.java`: Check connections (DNS lookup and a bare TCP connect per host libreboox names, the active cluster entry flattened as `part.key`); libreboox judges the facts, the app only shows its rows.
 - `NoteCount.java`: counts notebooks (`type` 1) and folders (`type` 0) outside the trash (`status` 1) from the notes app's exported provider (`content://com.onyx.android.sdk.note.ContentProvider/NoteModel`, columns `type` and `status` only); the numbers go to libreboox (`POST notes`) on every open and with Check connections, best effort.
+- `TransitionController.java`: connect (USB setup's provision), endpoint updates (journal `endpoint-update`, deleted when a new enrollment starts and when Unenroll finishes) and Unenroll (`restore`: the native return; a suspension an older companion left is ended by `endSuspension`, one it left half-way finishes as an ordinary return). Error texts point only at Unenroll and USB setup.
 - `app/src/main/res/values/strings.xml` source strings; every other `values-<locale>` folder must cover every string (lint enforces it).
 
 ## Commands
