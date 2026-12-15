@@ -5,6 +5,13 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+### Fixed
+- A server-address update that failed or was interrupted no longer comes back after **Unenroll** and USB setup: its record is deleted when Unenroll finishes and when a new setup enrolls the tablet. Before, the app kept showing its attention screen and every USB setup asked for Unenroll again.
+- Error messages no longer point at removed screens: they say what was (not) changed and point at **Unenroll** and USB setup; a missing All files access points at **Update the companion** over USB; "Revoke it on libreboox's Devices page" reads **Remove**.
+
+### Removed
+- Leftovers of the suspension removed in 0.3.0 (a suspension an older companion left behind is still ended by **Unenroll**; one it left half-way now finishes as an ordinary Unenroll), the unused error-body reader, the `Accept-Language` header (libreboox answers the companion in English), and package queries for `com.onyx` and the notes app (the notes provider stays declared).
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

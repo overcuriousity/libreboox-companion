@@ -46,7 +46,7 @@ It refuses an unsigned build, runs `apksigner verify --print-certs`, writes
 this APK. `JAVA_HOME`, `ANDROID_HOME`, `BUILD_TOOLS` and `GRADLE_FLAGS` (e.g. `--offline`) override
 the defaults. Release notes come from `CHANGELOG.md` (`## [VERSION]`) when it has a section.
 
-Not copied from AragonitePowerSync: the diagnostic probe module, experiments,
-scripts, tests, design notes and docs.
+Not copied from AragonitePowerSync: its diagnostic probe module (Check connections is this
+app's own), experiments, scripts, tests, design notes and docs.
 
 Licence: Apache-2.0 (`LICENSE`).

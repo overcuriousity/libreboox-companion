@@ -14,7 +14,7 @@
         <item quantity="other">Direcciones actualizadas (%d valores). Se restauraron los ajustes de sincronización. Reinicia la tableta para que todas las aplicaciones de BOOX (incluidos los Ajustes y las actualizaciones de firmware) usen las nuevas direcciones.</item>
     </plurals>
     <!-- Errors shown in the status line -->
-    <string name="error_a_previous_endpoint_update_was_interrupted_inspect">Una actualización anterior de las direcciones del servidor se interrumpió; revísala antes de volver a actualizar</string>
+    <string name="error_a_previous_endpoint_update_was_interrupted_inspect">Una actualización anterior de las direcciones del servidor no terminó. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
     <string name="error_uninstall_powersync">Desinstala PowerSync primero.</string>
     <string name="error_server_points_at_boox">Este servidor dirige la tableta a BOOX u Onyx. Todas las direcciones deben ser tu servidor libreboox; revisa su dirección pública y vuelve a intentarlo.</string>
     <string name="error_a_transition_already_exists_use_return_to">Esta tableta ya está conectada o una conexión anterior quedó a medias. Toca Dar de baja y luego vuelve a configurar la tableta por USB desde la app web de libreboox (Set up tablet).</string>
@@ -24,24 +24,24 @@
     <string name="error_account_cache_restoration_failed_snapshot_preserved">No se pudo restaurar la caché de cuentas; se conservó la copia de seguridad</string>
     <string name="error_account_changed_during_restoration_snapshot_preserved">La cuenta cambió durante la restauración; se conservó la copia de seguridad</string>
     <string name="error_ambiguous_custom_account_cache_snapshot_preserved">La caché de la cuenta personalizada es ambigua; se conservó la copia de seguridad</string>
-    <string name="error_an_account_is_still_active_preserve_the">Todavía hay una cuenta activa; conserva la copia de seguridad y revísala antes de restaurar las credenciales</string>
-    <string name="error_another_server_is_selected_inspect_before_restoration">Hay otro servidor seleccionado; revísalo antes de restaurar</string>
-    <string name="error_another_server_is_selected_inspect_before_updating">Hay otro servidor seleccionado; revísalo antes de actualizar</string>
+    <string name="error_an_account_is_still_active_preserve_the">Hay otra cuenta BOOX iniciada, así que la cuenta anterior no se restauró. Cierra su sesión en los ajustes de BOOX y vuelve a tocar Dar de baja.</string>
+    <string name="error_another_server_is_selected_inspect_before_restoration">Hay otro servidor seleccionado en los ajustes de BOOX. No se cambió nada.</string>
+    <string name="error_another_server_is_selected_inspect_before_updating">Hay otro servidor seleccionado en los ajustes de BOOX, así que las direcciones del servidor no se actualizaron. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
     <string name="error_cached_credentials_changed_before_login_snapshot_preserved">Las credenciales guardadas cambiaron antes de iniciar sesión; se conservó la copia de seguridad</string>
     <string name="error_cannot_preserve_your_current_boox_account">No se puede conservar tu cuenta BOOX actual</string>
     <string name="error_cannot_remove_powersync_marker">No se puede eliminar el archivo marcador de esta app</string>
     <string name="error_cluster_switch_unsupported">El cambio de clúster no es compatible</string>
     <string name="error_connect_to_your_enrolled_server_before_updating">Conéctate a tu servidor registrado antes de actualizar sus direcciones</string>
     <string name="error_custom_account_changed_during_removal_snapshot_preserved">La cuenta personalizada cambió durante la eliminación; se conservó la copia de seguridad</string>
-    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before">La dirección personalizada cambió fuera de esta app; revísala antes de restaurar</string>
-    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before_2">La dirección personalizada cambió fuera de esta app; revísala antes de actualizar</string>
+    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before">La entrada del servidor de libreboox cambió fuera de esta app. No se cambió nada.</string>
+    <string name="error_custom_endpoint_changed_outside_powersync_inspect_before_2">La entrada del servidor de libreboox cambió fuera de esta app, así que no se actualizó. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
     <string name="error_duplicate_cached_account_row_id">ID de fila de cuenta guardada duplicado</string>
     <string name="error_empty_account_callback">Respuesta de cuenta vacía</string>
     <string name="error_empty_native_cluster_callback">Respuesta de clúster nativa vacía</string>
     <string name="error_endpoint_is_outside_the_enrolled_server">La dirección está fuera del servidor registrado</string>
     <string name="error_enroll_again_to_preserve_your_existing_boox">Esta configuración no puede conservar tu biblioteca BOOX actual. Vuelve a ejecutar la configuración por USB desde la app web de libreboox (Set up tablet).</string>
     <string name="error_enroll_this_device_first">Esta tableta aún no está configurada. Configúrala por USB desde la app web de libreboox (Set up tablet).</string>
-    <string name="error_grant_all_files_access_before_configuring_or">Concede acceso a todos los archivos antes de configurar o restaurar las direcciones nativas</string>
+    <string name="error_grant_all_files_access_before_configuring_or">A esta app le falta el acceso a todos los archivos. Actualízala por USB desde la app web de libreboox (Set up tablet, Update the companion).</string>
     <string name="error_https_required">Se requiere HTTPS</string>
     <string name="error_invalid_cached_account_row_id">ID de fila de cuenta guardada no válido</string>
     <string name="error_invalid_cluster_identity">Identidad de clúster no válida</string>
@@ -55,7 +55,7 @@
     <string name="error_malformed_native_configuration">Configuración nativa con formato incorrecto</string>
     <string name="error_marker_already_contains_this_cluster">El archivo marcador ya contiene este clúster</string>
     <string name="error_marker_lists_this_server_twice">El archivo marcador incluye este servidor dos veces</string>
-    <string name="error_marker_no_longer_lists_this_server_inspect">El archivo marcador ya no incluye este servidor; revísalo antes de actualizar</string>
+    <string name="error_marker_no_longer_lists_this_server_inspect">El archivo marcador de servidores de BOOX ya no incluye libreboox, así que las direcciones del servidor no se actualizaron. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
     <string name="error_multiple_active_native_accounts">Hay varias cuentas nativas activas</string>
     <string name="error_native_account_cache_unavailable">La caché de cuentas nativa no está disponible</string>
     <string name="error_native_account_changed_during_the_update">La cuenta nativa cambió durante la actualización</string>
@@ -72,8 +72,8 @@
     <string name="error_native_library_changed_during_transition_synchronization_remains">La biblioteca nativa cambió durante el cambio de servidor; la sincronización sigue en pausa</string>
     <string name="error_native_library_unavailable">La biblioteca nativa no está disponible</string>
     <string name="error_native_login_unsupported">El inicio de sesión nativo no es compatible</string>
-    <string name="error_native_marker_changed_outside_powersync_inspect_before">El archivo marcador nativo cambió fuera de esta app; revísalo antes de actualizar</string>
-    <string name="error_native_marker_changed_outside_powersync_preserve_it">El archivo marcador nativo cambió fuera de esta app; consérvalo antes de restaurar</string>
+    <string name="error_native_marker_changed_outside_powersync_inspect_before">El archivo marcador de servidores de BOOX cambió fuera de esta app, así que las direcciones del servidor no se actualizaron. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
+    <string name="error_native_marker_changed_outside_powersync_preserve_it">El archivo marcador de servidores de BOOX cambió fuera de esta app. No se cambió nada.</string>
     <string name="error_native_refresh_did_not_keep_the_updated">La actualización nativa no conservó las nuevas direcciones</string>
     <string name="error_native_refresh_unavailable">El servicio de sincronización de BOOX no pudo actualizar su lista de servidores y la entrada escrita no se mantuvo. No se cambió nada más.</string>
     <string name="error_native_refresh_replaced_the_enrolled_endpoints">La actualización nativa reemplazó las direcciones registradas</string>
@@ -81,7 +81,7 @@
     <string name="error_native_reply_exceeds_limit">La respuesta nativa supera el límite</string>
     <string name="error_native_selected_cluster_differs">El clúster nativo seleccionado no coincide</string>
     <string name="error_native_server_marker_exceeds_bound">El archivo marcador del servidor nativo supera el límite</string>
-    <string name="error_native_server_marker_is_missing_or_too">El archivo marcador del servidor nativo falta o es demasiado grande; revísalo antes de actualizar</string>
+    <string name="error_native_server_marker_is_missing_or_too">El archivo marcador de servidores de BOOX falta o es demasiado grande, así que las direcciones del servidor no se actualizaron. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
     <string name="error_native_service_denied_binding">El servicio nativo rechazó la conexión</string>
     <string name="error_native_service_disconnected">El servicio nativo se desconectó</string>
     <string name="error_native_service_timed_out">El servicio nativo no respondió a tiempo</string>
@@ -100,7 +100,7 @@
     <string name="error_server_changed_the_cluster_identity_enroll_again">libreboox cambió la identidad de servidor de esta tableta. Toca Dar de baja y luego vuelve a configurar la tableta por USB desde la app web de libreboox (Set up tablet).</string>
     <string name="error_server_library_identity_differs">La identidad de la biblioteca del servidor no coincide</string>
     <string name="error_server_reply_exceeds_limit">La respuesta del servidor supera el límite</string>
-    <string name="error_target_cluster_already_exists_inspect_instead_of">El clúster de destino ya existe; revísalo en lugar de sobrescribirlo</string>
+    <string name="error_target_cluster_already_exists_inspect_instead_of">Los ajustes de BOOX ya tienen una entrada de servidor para libreboox; no se sobrescribió nada. Toca Dar de baja y luego vuelve a configurar la tableta por USB.</string>
     <string name="error_unexpected_configuration_key">Clave de configuración inesperada</string>
     <string name="error_unexpected_native_account_cache_size">Tamaño inesperado de la caché de cuentas nativa</string>
     <string name="error_unexpected_native_interface">Interfaz nativa inesperada</string>
@@ -125,7 +125,7 @@
     <string name="error_sync_readback">No se pudo verificar que la sincronización esté activada. Vuelve a abrir la app para reintentarlo; si sigue igual, toca Dar de baja y luego vuelve a configurar la tableta por USB desde la app web de libreboox (Set up tablet).</string>
     <string name="connection_complete">Conectado. La sincronización de cuadernos y lectura está activada. La sincronización inicial puede tardar.</string>
     <string name="restore_complete">Dada de baja: se ha restaurado la configuración BOOX anterior. Para volver a conectar con libreboox, configura la tableta por USB desde la app web de libreboox (Set up tablet).</string>
-    <string name="revoke_failed">libreboox no confirmó que olvidó esta tableta. Revócala en la página Devices de libreboox.</string>
+    <string name="revoke_failed">libreboox no confirmó que olvidó esta tableta. Elimínala en la página Devices de libreboox.</string>
     <string name="operation_failed">La operación no pudo completarse. Comprueba la red y vuelve a abrir la app; si sigue igual, toca Dar de baja y luego vuelve a configurar la tableta por USB desde la app web de libreboox (Set up tablet).</string>
     <string name="setup_heading">Conectar con libreboox</string>
     <string name="connected_heading">Conectado con libreboox</string>

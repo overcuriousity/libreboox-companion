@@ -6,7 +6,7 @@ final class NativeBridge {
  static final Uri ACCOUNTS=Uri.parse("content://com.onyx.account.database.ContentProvider.KSyncAccountContentProvider/OnyxAccountModel");
  final Context context;NativeBridge(Context c){context=c.getApplicationContext();}
  private static String lastFirmwareObservation,observedApk;
- private static final ExecutorService APK_HASHER=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"PowerSyncApkHash");t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY);return t;});
+ private static final ExecutorService APK_HASHER=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"librebooxApkHash");t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY);return t;});
  /** Hashes each installed ksync build once, off the caller's thread; diagnostics never delay native access. */
  private static synchronized void observeFirmware(android.content.pm.PackageInfo info) {
   long ksync=info.getLongVersionCode();String path=info.applicationInfo==null?null:info.applicationInfo.sourceDir;
@@ -18,7 +18,7 @@ final class NativeBridge {
    String observation=NativeCompatibility.describe(Build.MODEL,Build.VERSION.SDK_INT,Build.DISPLAY,ksync,sha);
    synchronized(NativeBridge.class) {
     if(!observation.equals(lastFirmwareObservation)) {
-     android.util.Log.i("PowerSyncCompatibility",observation);
+     android.util.Log.i("librebooxCompat",observation);
      lastFirmwareObservation=observation;
     }
    }
