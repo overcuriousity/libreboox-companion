@@ -174,4 +174,11 @@ public class DnsMessageTest {
         assertNull(DnsMessage.parse(new byte[20], 15, 20));
         assertNull(DnsMessage.parse(new byte[20], -1, 20));
     }
+
+    @Test
+    public void rejectsNonInClass() {
+        byte[] q = query(1, 0x0100, "a.example.com", 1);
+        q[q.length - 1] = 3; // CH
+        assertNull(DnsMessage.parse(q, 0, q.length));
+    }
 }

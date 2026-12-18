@@ -39,6 +39,7 @@ final class DnsMessage {
                 p += l;
             }
             if (name.length() == 0 || p + 4 > end) return null;
+            if (u16(buf, p + 2) != 1) return null; // class IN only
             int type = u16(buf, p);
             return new Query(u16(buf, off), name.toString().toLowerCase(Locale.ROOT), type, Arrays.copyOfRange(buf, off, end));
         } catch (RuntimeException e) {
