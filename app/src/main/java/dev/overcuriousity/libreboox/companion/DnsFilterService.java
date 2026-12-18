@@ -8,6 +8,8 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.VpnService;
+import android.os.Binder;
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import java.io.FileInputStream;
@@ -49,8 +51,17 @@ public final class DnsFilterService extends VpnService {
     private static final int MTU = 1500;
     private static final int MAX_UDP_ANSWER = 65535 - 48; // IPv6 header + UDP header
 
-    /** Told when another VPN took Android's VPN slot (C5 wires this to the filter state). */
-    interface Listener { void onRevoked(); }
+    /** Reports to {@link FilterState} (wired by {@link FilterControl}); called from service threads. */
+    interface Listener {
+        /** Another VPN took Android's VPN slot. */
+        void onRevoked();
+        /** The tunnel is up. */
+        default void onStarted() { }
+        /** establish() refused: the VPN authorisation is missing. */
+        default void onNotAllowed() { }
+        /** The worker ended without being asked to (failure, no list). */
+        default void onStopped() { }
+    }
 
     private static volatile Listener listener;
     private static volatile DnsFilterService current;
@@ -72,6 +83,14 @@ public final class DnsFilterService extends VpnService {
         return s != null && s.running;
     }
 
+    /** Stops the filter in this process, if it runs; Android returns to normal DNS. */
+    static void stopNow() {
+        DnsFilterService s = current;
+        if (s == null) return;
+        s.shutDown();
+        s.stopSelf();
+    }
+
     /** Swaps in the stored list without restarting the VPN; does nothing when the filter is not running. Call off the main thread. */
     static void reload(Context context) {
         DnsFilterService s = current;
@@ -90,6 +109,28 @@ public final class DnsFilterService extends VpnService {
             return START_NOT_STICKY;
         }
         if (intent == null || !ACTION_START.equals(intent.getAction())) return START_NOT_STICKY;
+        begin();
+        return START_NOT_STICKY;
+    }
+
+    /**
+     * Start by binding: the fallback when Android refuses startService() in the background. Once
+     * the tunnel is up Android binds the VPN itself, so the caller may unbind.
+     */
+    @Override public IBinder onBind(Intent intent) {
+        if (intent != null && ACTION_START.equals(intent.getAction())) {
+            begin();
+            return new Binder();
+        }
+        return super.onBind(intent);
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        FilterControl.attach(this);
+    }
+
+    private void begin() {
         synchronized (lock) {
             current = this;
             if (worker != null && worker.isAlive()) {
@@ -99,13 +140,11 @@ public final class DnsFilterService extends VpnService {
                 worker.start();
             }
         }
-        return START_NOT_STICKY;
     }
 
     @Override public void onRevoke() {
         shutDown();
-        Listener l = listener;
-        if (l != null) l.onRevoked();
+        tell(Listener::onRevoked);
         super.onRevoke();
     }
 
@@ -135,6 +174,7 @@ public final class DnsFilterService extends VpnService {
                     .establish();
             if (fd == null) {
                 Log.w(TAG, "VPN not allowed");
+                tell(Listener::onNotAllowed);
                 return;
             }
             synchronized (lock) {
@@ -142,6 +182,7 @@ public final class DnsFilterService extends VpnService {
                 tun = fd;
                 running = true;
             }
+            tell(Listener::onStarted);
             loop(fd, pool);
         } catch (Throwable e) {
             Log.w(TAG, "filter stopped: " + e.getClass().getSimpleName());
@@ -155,7 +196,18 @@ public final class DnsFilterService extends VpnService {
             if (mine) {
                 shutDown();
                 stopSelf();
+                tell(Listener::onStopped);
             }
+        }
+    }
+
+    private static void tell(java.util.function.Consumer<Listener> event) {
+        Listener l = listener;
+        if (l == null) return;
+        try {
+            event.accept(l);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "listener failed: " + e.getClass().getSimpleName());
         }
     }
 
