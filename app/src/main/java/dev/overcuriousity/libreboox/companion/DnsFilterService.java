@@ -1,0 +1,328 @@
+package dev.overcuriousity.libreboox.companion;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.VpnService;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+/**
+ * DNS-only VPN: the tunnel carries nothing but packets to the two virtual DNS addresses. Blocked
+ * names are answered here, everything else goes to the underlying network's DNS servers through
+ * protected sockets. If the loop dies the tunnel is closed and Android returns to normal DNS.
+ * Never always-on, never lockdown, no default route.
+ */
+public final class DnsFilterService extends VpnService {
+    static final String ACTION_START = "dev.overcuriousity.libreboox.companion.filter.START";
+    static final String ACTION_STOP = "dev.overcuriousity.libreboox.companion.filter.STOP";
+    static final String LIST_KEY = "filter-list";
+
+    private static final String TAG = "librebooxFilter";
+    private static final String ADDRESS4 = "10.111.222.1", DNS4 = "10.111.222.2";
+    private static final String ADDRESS6 = "fd6c:6272:6f78::1", DNS6 = "fd6c:6272:6f78::2";
+    private static final byte[] DNS4_BYTES = {10, 111, (byte) 222, 2};
+    private static final byte[] DNS6_BYTES = {(byte) 0xfd, 0x6c, 0x62, 0x72, 0x6f, 0x78, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
+    private static final int MAX_IN_FLIGHT = 16;
+    private static final int MTU = 1500;
+
+    /** Told when another VPN took Android's VPN slot (C5 wires this to the filter state). */
+    interface Listener { void onRevoked(); }
+
+    private static volatile Listener listener;
+    private static volatile DnsFilterService current;
+
+    private final UpstreamDns upstream = new UpstreamDns();
+    private final Object lock = new Object();
+    private Thread worker;
+    private ParcelFileDescriptor tun;
+    private ConnectivityManager.NetworkCallback callback;
+    private volatile FilterList list;
+    private volatile String serverHost;
+    private volatile boolean running;
+
+    static void setListener(Listener l) { listener = l; }
+
+    /** True while the tunnel is up and the packet loop runs. */
+    static boolean running() {
+        DnsFilterService s = current;
+        return s != null && s.running;
+    }
+
+    /** Swaps in the stored list without restarting the VPN; does nothing when the filter is not running. Call off the main thread. */
+    static void reload(Context context) {
+        DnsFilterService s = current;
+        if (s == null || !s.running) return;
+        try {
+            s.loadList(new PrivateState(context));
+        } catch (Exception e) {
+            Log.w(TAG, "reload failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            shutDown();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (intent == null || !ACTION_START.equals(intent.getAction())) return START_NOT_STICKY;
+        synchronized (lock) {
+            current = this;
+            if (worker != null && worker.isAlive()) {
+                new Thread(() -> reload(this), "dns-filter-reload").start();
+            } else {
+                worker = new Thread(this::run, "dns-filter");
+                worker.start();
+            }
+        }
+        return START_NOT_STICKY;
+    }
+
+    @Override public void onRevoke() {
+        shutDown();
+        Listener l = listener;
+        if (l != null) l.onRevoked();
+        super.onRevoke();
+    }
+
+    @Override public void onDestroy() {
+        shutDown();
+        if (current == this) current = null;
+        super.onDestroy();
+    }
+
+    private void run() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(0, MAX_IN_FLIGHT, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
+        try {
+            PrivateState state = new PrivateState(this);
+            if (!loadList(state)) {
+                Log.i(TAG, "no stored block list; not starting");
+                return;
+            }
+            if (!watchUpstream()) return; // stopped meanwhile
+            ParcelFileDescriptor fd = new Builder()
+                    .setSession(getString(R.string.app_name))
+                    .addAddress(ADDRESS4, 32).addAddress(ADDRESS6, 128)
+                    .addDnsServer(DNS4).addDnsServer(DNS6)
+                    .addRoute(DNS4, 32).addRoute(DNS6, 128)
+                    .setMtu(MTU)
+                    .setMetered(false) // inherit meteredness from Wi-Fi; a metered VPN would stop "Wi-Fi only" transfers
+                    .setBlocking(true)
+                    .establish();
+            if (fd == null) {
+                Log.w(TAG, "VPN not allowed");
+                return;
+            }
+            synchronized (lock) {
+                if (Thread.currentThread() != worker) { fd.close(); return; } // stopped meanwhile
+                tun = fd;
+                running = true;
+            }
+            loop(fd, pool);
+        } catch (Throwable e) {
+            Log.w(TAG, "filter stopped: " + e.getClass().getSimpleName());
+        } finally {
+            pool.shutdownNow();
+            boolean mine;
+            synchronized (lock) {
+                mine = Thread.currentThread() == worker;
+                if (mine) worker = null;
+            }
+            if (mine) {
+                shutDown();
+                stopSelf();
+            }
+        }
+    }
+
+    private void loop(ParcelFileDescriptor fd, ThreadPoolExecutor pool) throws IOException {
+        DnsForwarder forwarder = new DnsForwarder(upstream, this::openProtected);
+        FileInputStream in = new FileInputStream(fd.getFileDescriptor());
+        FileOutputStream out = new FileOutputStream(fd.getFileDescriptor());
+        byte[] buf = new byte[32767];
+        while (running) {
+            int n = in.read(buf); // IOException when the tunnel is closed: ends the loop
+            if (n < 0) return;
+            if (n == 0) continue;
+            try {
+                handle(buf, n, out, forwarder, pool);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "packet dropped: " + e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void handle(byte[] buf, int n, FileOutputStream out, DnsForwarder forwarder, ThreadPoolExecutor pool) {
+        IpPacket.Udp udp = IpPacket.parseUdp(buf, n);
+        if (udp == null || !isDnsTarget(udp)) return;
+        DnsMessage.Query q = DnsMessage.parse(buf, udp.payloadOffset(), udp.payloadLength());
+        if (q == null) return;
+        byte[] local = localAnswer(q, list, serverHost);
+        if (local != null) {
+            write(out, udp, local);
+            return;
+        }
+        try {
+            pool.execute(() -> {
+                try {
+                    write(out, udp, forwarder.answer(q));
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "answer dropped: " + e.getClass().getSimpleName());
+                }
+            });
+        } catch (RejectedExecutionException full) {
+            write(out, udp, DnsMessage.servfail(q));
+        }
+    }
+
+    private void write(FileOutputStream out, IpPacket.Udp request, byte[] payload) {
+        byte[] packet = new byte[(request.version() == 4 ? 28 : 48) + payload.length];
+        int len = IpPacket.reply(request, payload, packet);
+        synchronized (out) {
+            try {
+                out.write(packet, 0, len);
+            } catch (IOException e) {
+                Log.w(TAG, "write failed: " + e.getClass().getSimpleName()); // tunnel closing; the read loop ends
+            }
+        }
+    }
+
+    private DnsForwarder.Exchange openProtected() throws IOException {
+        DatagramSocket s = new DatagramSocket();
+        if (!protect(s)) {
+            s.close();
+            throw new IOException("protect failed");
+        }
+        return new DnsForwarder.Exchange() {
+            @Override public void send(byte[] query, InetAddress server) throws IOException {
+                s.connect(new InetSocketAddress(server, 53));
+                s.send(new DatagramPacket(query, query.length));
+            }
+
+            @Override public byte[] receive(int timeoutMs) throws IOException {
+                s.setSoTimeout(Math.max(1, timeoutMs));
+                DatagramPacket p = new DatagramPacket(new byte[65535], 65535);
+                try {
+                    s.receive(p);
+                } catch (SocketTimeoutException e) {
+                    return null;
+                }
+                return Arrays.copyOf(p.getData(), p.getLength());
+            }
+
+            @Override public void close() { s.close(); }
+        };
+    }
+
+    /** Reads the stored list and the server host; false when no list is stored. */
+    private boolean loadList(PrivateState state) throws Exception {
+        JSONObject stored = state.read(LIST_KEY);
+        if (stored == null) return false;
+        serverHost = serverHost(state.read("profile"));
+        list = FilterList.fromJson(stored);
+        return true;
+    }
+
+    /** Registers the network callback; false when this worker was stopped meanwhile. */
+    private boolean watchUpstream() {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        NetworkRequest request = new NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build();
+        ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
+            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                upstream.capabilities(network, caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+            }
+
+            @Override public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
+                upstream.linkProperties(network, lp.getDnsServers());
+            }
+
+            @Override public void onLost(Network network) { upstream.lost(network); }
+        };
+        synchronized (lock) {
+            if (Thread.currentThread() != worker) return false;
+            cm.registerNetworkCallback(request, cb);
+            callback = cb;
+            return true;
+        }
+    }
+
+    /** Idempotent: closes the tunnel (Android falls back to normal DNS) and stops watching networks. */
+    private void shutDown() {
+        ParcelFileDescriptor fd;
+        ConnectivityManager.NetworkCallback cb;
+        synchronized (lock) {
+            running = false;
+            worker = null;
+            fd = tun;
+            tun = null;
+            cb = callback;
+            callback = null;
+        }
+        if (fd != null) {
+            try { fd.close(); } catch (IOException ignored) { }
+        }
+        if (cb != null) {
+            try { getSystemService(ConnectivityManager.class).unregisterNetworkCallback(cb); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    // ---- pure helpers (unit-tested) ----
+
+    /** The blocked answer for a listed name, or null to forward. The libreboox host and names under it are never blocked. */
+    static byte[] localAnswer(DnsMessage.Query q, FilterList list, String serverHost) {
+        if (list == null || exempt(q.name(), serverHost) || !list.blocks(q.name())) return null;
+        return DnsMessage.blocked(q);
+    }
+
+    /** True when name is the server host or a name under it. */
+    static boolean exempt(String name, String serverHost) {
+        if (name == null || serverHost == null || serverHost.isEmpty()) return false;
+        String n = name.trim().toLowerCase(Locale.ROOT);
+        while (n.endsWith(".")) n = n.substring(0, n.length() - 1);
+        return n.equals(serverHost) || n.endsWith("." + serverHost);
+    }
+
+    /** Lower-case host of the profile's serverURL, or null. */
+    static String serverHost(JSONObject profile) {
+        if (profile == null) return null;
+        try {
+            String host = new URI(profile.optString("serverURL", "")).getHost();
+            if (host == null || host.isEmpty()) return null;
+            host = host.toLowerCase(Locale.ROOT);
+            while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+            return host;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** A packet to port 53 of one of the two virtual DNS addresses. */
+    static boolean isDnsTarget(IpPacket.Udp udp) {
+        return udp.dstPort() == 53 && Arrays.equals(udp.dst(), udp.version() == 4 ? DNS4_BYTES : DNS6_BYTES);
+    }
+}

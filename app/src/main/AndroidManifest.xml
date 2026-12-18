@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
  <uses-permission android:name="android.permission.INTERNET" />
+ <!-- Normal permission: the DNS filter follows the underlying network's DNS servers (ConnectivityManager callback). -->
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
  <!-- Granted by the USB installer (pm grant); undeclared, the grant silently does nothing (S0). Used only to switch USB debugging off after setup. -->
  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
@@ -10,6 +12,8 @@
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <!-- Exported for `adb shell content call` only: every call() refuses a caller that is not the shell (uid 2000). -->
   <provider android:name=".ProvisioningProvider" android:authorities="dev.overcuriousity.libreboox.companion.provision" android:exported="true" tools:ignore="ExportedContentProvider" />
+  <!-- DNS-only VPN: routes just the two virtual DNS addresses; never always-on, never lockdown. -->
+  <service android:name=".DnsFilterService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service>
   <receiver android:name=".UsbDebuggingSwitch" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
  </application>
 </manifest>
