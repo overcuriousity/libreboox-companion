@@ -13,10 +13,12 @@ import android.util.Log;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.util.Arrays;
@@ -45,6 +47,7 @@ public final class DnsFilterService extends VpnService {
     private static final byte[] DNS6_BYTES = {(byte) 0xfd, 0x6c, 0x62, 0x72, 0x6f, 0x78, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
     private static final int MAX_IN_FLIGHT = 16;
     private static final int MTU = 1500;
+    private static final int MAX_UDP_ANSWER = 65535 - 48; // IPv6 header + UDP header
 
     /** Told when another VPN took Android's VPN slot (C5 wires this to the filter state). */
     interface Listener { void onRevoked(); }
@@ -157,7 +160,13 @@ public final class DnsFilterService extends VpnService {
     }
 
     private void loop(ParcelFileDescriptor fd, ThreadPoolExecutor pool) throws IOException {
-        DnsForwarder forwarder = new DnsForwarder(upstream, this::openProtected);
+        DnsForwarder forwarder = new DnsForwarder(upstream, new DnsForwarder.SocketFactory() {
+            @Override public DnsForwarder.Exchange open() throws IOException { return openProtected(); }
+
+            @Override public byte[] exchangeTcp(byte[] query, InetAddress server, int timeoutMs) throws IOException {
+                return tcpProtected(query, server, timeoutMs);
+            }
+        });
         FileInputStream in = new FileInputStream(fd.getFileDescriptor());
         FileOutputStream out = new FileOutputStream(fd.getFileDescriptor());
         byte[] buf = new byte[32767];
@@ -186,7 +195,9 @@ public final class DnsFilterService extends VpnService {
         try {
             pool.execute(() -> {
                 try {
-                    write(out, udp, forwarder.answer(q));
+                    byte[] answer = forwarder.answer(q);
+                    if (answer.length > MAX_UDP_ANSWER) answer = DnsMessage.servfail(q); // does not fit one reply packet
+                    write(out, udp, answer);
                 } catch (RuntimeException e) {
                     Log.w(TAG, "answer dropped: " + e.getClass().getSimpleName());
                 }
@@ -233,6 +244,41 @@ public final class DnsFilterService extends VpnService {
 
             @Override public void close() { s.close(); }
         };
+    }
+
+    /** DNS over TCP through a protected socket; the whole exchange stays within timeoutMs. */
+    private byte[] tcpProtected(byte[] query, InetAddress server, int timeoutMs) throws IOException {
+        long deadline = System.nanoTime() / 1_000_000 + timeoutMs;
+        try (Socket s = new Socket()) {
+            if (!protect(s)) throw new IOException("protect failed");
+            s.connect(new InetSocketAddress(server, 53), Math.max(1, timeoutMs));
+            byte[] framed = new byte[2 + query.length];
+            framed[0] = (byte) (query.length >> 8);
+            framed[1] = (byte) query.length;
+            System.arraycopy(query, 0, framed, 2, query.length);
+            s.getOutputStream().write(framed);
+            InputStream in = s.getInputStream();
+            byte[] len = readFully(s, in, 2, deadline);
+            if (len == null) return null;
+            return readFully(s, in, ((len[0] & 0xff) << 8) | (len[1] & 0xff), deadline);
+        } catch (SocketTimeoutException e) {
+            return null;
+        }
+    }
+
+    /** n bytes, or null when the deadline passes or the stream ends early. */
+    private static byte[] readFully(Socket s, InputStream in, int n, long deadline) throws IOException {
+        byte[] b = new byte[n];
+        int got = 0;
+        while (got < n) {
+            long left = deadline - System.nanoTime() / 1_000_000;
+            if (left <= 0) return null;
+            s.setSoTimeout((int) left);
+            int r = in.read(b, got, n - got);
+            if (r < 0) return null;
+            got += r;
+        }
+        return b;
     }
 
     /** Reads the stored list and the server host; false when no list is stored. */

@@ -22,6 +22,14 @@ final class DnsForwarder {
 
     interface SocketFactory {
         Exchange open() throws IOException;
+
+        /**
+         * One DNS-over-TCP exchange (2-byte length prefix) with server port 53: the full answer, or
+         * null when none came within timeoutMs (connect, send and read together).
+         */
+        default byte[] exchangeTcp(byte[] query, InetAddress server, int timeoutMs) throws IOException {
+            return null;
+        }
     }
 
     private final UpstreamDns upstream;
@@ -54,13 +62,34 @@ final class DnsForwarder {
                     if (wait <= 0) break;
                     byte[] r = x.receive((int) wait);
                     if (r == null) break;
-                    if (answers(q, r)) return r;
+                    if (answers(q, r)) return truncated(r) ? overTcp(q, servers.get(i), r, deadline) : r;
                 }
             } catch (IOException e) {
                 // unreachable or socket failure: try the next server
             }
         }
         return DnsMessage.servfail(q);
+    }
+
+    /**
+     * The truncated UDP answer retried over TCP with the same server, within what is left of the
+     * total deadline. If TCP fails, the truncated answer is passed on: it is the server's genuine
+     * reply and the client may use what it holds; SERVFAIL would only make it repeat the same query.
+     */
+    private byte[] overTcp(DnsMessage.Query q, InetAddress server, byte[] truncated, long deadline) {
+        long left = deadline - clockMs.getAsLong();
+        if (left <= 0) return truncated;
+        try {
+            byte[] full = sockets.exchangeTcp(q.raw(), server, (int) left);
+            if (full != null && answers(q, full)) return full;
+        } catch (IOException e) {
+            // TCP refused or broken: keep the UDP answer
+        }
+        return truncated;
+    }
+
+    private static boolean truncated(byte[] r) {
+        return (r[2] & 0x02) != 0;
     }
 
     /** A response (QR set) with the query's ID. */

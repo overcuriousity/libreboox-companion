@@ -144,6 +144,69 @@ public class DnsForwarderTest {
         assertArrayEquals(answerFor(q, 2), new DnsForwarder(upstream(A, B), failingA, () -> f.now).answer(q));
     }
 
+    private static byte[] truncated(DnsMessage.Query q) {
+        byte[] r = answerFor(q, 0);
+        r[2] |= 0x02; // TC
+        return r;
+    }
+
+    /** Fake TCP: one reply (null = silence until the timeout), records server and timeout, advances the clock. */
+    private static DnsForwarder.SocketFactory withTcp(Fake f, byte[] tcpReply, long tcpCost, List<Integer> tcpTimeouts, List<InetAddress> tcpServers) {
+        return new DnsForwarder.SocketFactory() {
+            @Override public DnsForwarder.Exchange open() { return f.open(); }
+            @Override public byte[] exchangeTcp(byte[] query, InetAddress server, int timeoutMs) {
+                tcpServers.add(server);
+                tcpTimeouts.add(timeoutMs);
+                if (tcpReply == null) { f.now += timeoutMs; return null; }
+                f.now += Math.min(tcpCost, timeoutMs);
+                return tcpReply;
+            }
+        };
+    }
+
+    @Test public void truncatedAnswerRetriedOverTcp() {
+        Fake f = new Fake();
+        DnsMessage.Query q = query(7);
+        f.reply(A, truncated(q));
+        byte[] full = new byte[1400];
+        System.arraycopy(answerFor(q, 3), 0, full, 0, answerFor(q, 3).length);
+        List<Integer> timeouts = new ArrayList<>();
+        List<InetAddress> servers = new ArrayList<>();
+        byte[] r = new DnsForwarder(upstream(A, B), withTcp(f, full, 20, timeouts, servers), () -> f.now).answer(q);
+        assertArrayEquals(full, r);
+        assertEquals(List.of(A), servers); // same server that sent the truncated answer
+        assertEquals(List.of(A), f.sentTo);
+    }
+
+    @Test public void tcpRetryRespectsDeadline() {
+        Fake f = new Fake();
+        DnsMessage.Query q = query(7);
+        f.reply(A, truncated(q));
+        List<Integer> timeouts = new ArrayList<>();
+        List<InetAddress> servers = new ArrayList<>();
+        byte[] r = new DnsForwarder(upstream(A, B), withTcp(f, null, 0, timeouts, servers), () -> f.now).answer(q);
+        // TCP silent: the truncated UDP answer is what the client gets, within the total budget
+        assertArrayEquals(truncated(q), r);
+        assertEquals(1, timeouts.size());
+        assertTrue("tcp timeout " + timeouts.get(0), timeouts.get(0) <= DnsForwarder.TIMEOUT_MS - 5);
+        assertTrue("took " + f.now, f.now <= DnsForwarder.TIMEOUT_MS);
+    }
+
+    @Test public void tcpRetryWithWrongIdKeepsTruncatedAnswer() {
+        Fake f = new Fake();
+        DnsMessage.Query q = query(7);
+        f.reply(A, truncated(q));
+        byte[] r = new DnsForwarder(upstream(A), withTcp(f, answerFor(query(8), 1), 5, new ArrayList<>(), new ArrayList<>()), () -> f.now).answer(q);
+        assertArrayEquals(truncated(q), r);
+    }
+
+    @Test public void truncatedAnswerWithoutTcpSupportIsPassedOn() {
+        Fake f = new Fake();
+        DnsMessage.Query q = query(7);
+        f.reply(A, truncated(q));
+        assertArrayEquals(truncated(q), new DnsForwarder(upstream(A), f, () -> f.now).answer(q));
+    }
+
     @Test public void noUpstreamAnswersServfail() {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
