@@ -19,6 +19,29 @@ code form. The companion is not uploaded: every libreboox release bundles the re
 
 Renamed from Quire Companion (2026-12-12); no old name is accepted anywhere.
 
+## DNS filter
+
+An optional, DNS-only filter. The app runs a local VpnService; only DNS lookups go through the
+tunnel (no default route, never always-on or lockdown). Names on the list, and their subdomains,
+get `0.0.0.0` / `::`; everything else is forwarded to the network's own DNS server. The list is
+libreboox's block list plus the owner's custom entries (edited in libreboox's web app), fetched
+from `GET /api/v1/companion/filter`; an older libreboox without that route gives the public
+`/blocklist.txt` only.
+
+- The filter is off after USB setup. The switch is on the Check connections page, which is also
+  the overview (verdict, problems by name, folded sections); the home screen hints at it until the
+  filter was first switched on.
+- It needs Android's VPN permission: USB setup grants it (appops `ACTIVATE_VPN`), otherwise
+  Android's one-time dialog appears via the Resume button.
+- Another VPN (e.g. WireGuard) takes the slot: the filter shows "Filter paused" and resumes by
+  itself once that VPN is gone, at the earliest 30 s after it was pushed out. If the filter is
+  pushed out and no other VPN appears (e.g. "Disconnect" in Android's VPN dialog), it ends off and
+  the switch turns off.
+- It starts by itself about 8 s after a reboot, only if no other VPN is up. Force-stop leaves
+  normal DNS; opening the app brings the filter back.
+- Strict Private DNS bypasses the filter.
+- Unenroll turns the filter off and deletes the stored list first.
+
 Requires Android 11 (API 30) or later.
 
 Build and test (JDK 17):

@@ -5,6 +5,17 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+### Added
+- DNS filter: a DNS-only VPN that answers listed names (and their subdomains) with `0.0.0.0` / `::`. Only DNS goes through the tunnel; the filter is off after USB setup and is switched on the Check connections page. The list comes from libreboox (`GET /api/v1/companion/filter`: its block list plus the owner's custom entries; older servers: public `/blocklist.txt`).
+- Another VPN takes the slot: "Filter paused", resumed by itself once it is gone (at the earliest 30 s later). The filter starts by itself after a reboot unless another VPN is up. Strict Private DNS bypasses it.
+- USB setup grants the VPN permission; the Resume button asks via Android's dialog otherwise. The home screen hints at the switch until it was first used.
+
+### Changed
+- Check connections is now the overview: verdict, problems by name, folded sections.
+- **Unenroll** turns the filter off and deletes the list first.
+
 ## [0.4.1] - 2026-12-15
 
 ### Fixed
