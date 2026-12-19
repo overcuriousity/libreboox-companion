@@ -171,6 +171,8 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         };
     }
     private void resumeFilter() {
+        // Another VPN is (or may be) there: prepare() would take its slot. apply() pauses instead.
+        if (FilterControl.vpnNetworks(this) != ResumePolicy.Vpn.NONE) { coordinator.setFilter(true); return; }
         Intent consent = VpnService.prepare(this);
         if (consent == null) coordinator.setFilter(true);
         else startActivityForResult(consent, REQUEST_VPN);

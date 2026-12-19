@@ -19,6 +19,18 @@ code form. The companion is not uploaded: every libreboox release bundles the re
 
 Renamed from Quire Companion (2026-12-12); no old name is accepted anywhere.
 
+Requires Android 11 (API 30) or later.
+
+Build and test (JDK 17):
+
+    export JAVA_HOME=$HOME/.local/share/jdks/jdk-17.0.21.1+2 ANDROID_HOME=$HOME/Android/Sdk
+    ./gradlew :app:testReleaseUnitTest :app:lintDebug
+    ./gradlew :app:assembleRelease
+
+Release signing reads `~/.local/share/libreboox-companion/signing/app.properties`
+(keys `storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without it the
+release APK is unsigned; use the debug variant for qualification.
+
 ## DNS filter
 
 An optional, DNS-only filter. The app runs a local VpnService; only DNS lookups go through the
@@ -41,18 +53,6 @@ from `GET /api/v1/companion/filter`; an older libreboox without that route gives
   normal DNS; opening the app brings the filter back.
 - Strict Private DNS bypasses the filter.
 - Unenroll turns the filter off and deletes the stored list first.
-
-Requires Android 11 (API 30) or later.
-
-Build and test (JDK 17):
-
-    export JAVA_HOME=$HOME/.local/share/jdks/jdk-17.0.21.1+2 ANDROID_HOME=$HOME/Android/Sdk
-    ./gradlew :app:testReleaseUnitTest :app:lintDebug
-    ./gradlew :app:assembleRelease
-
-Release signing reads `~/.local/share/libreboox-companion/signing/app.properties`
-(keys `storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without it the
-release APK is unsigned; use the debug variant for qualification.
 
 ## Release
 

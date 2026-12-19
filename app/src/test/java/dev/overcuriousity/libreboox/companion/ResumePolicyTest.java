@@ -65,4 +65,20 @@ public class ResumePolicyTest {
     @Test public void onlyANetworkWithoutVpnStarts() {
         assertEquals(Step.START, ResumePolicy.next(true, true, false, NONE));
     }
+
+    // ---- stopTunnel: a tunnel that came up behind an OFF switch (or without a list) is taken down ----
+
+    @Test public void switchOffWithTunnelUpStopsIt() {
+        // Switch-off raced an in-flight start: the tunnel came up after setSwitch(false) stopped nothing.
+        assertTrue(ResumePolicy.stopTunnel(ResumePolicy.next(false, true, true, NONE), true));
+        assertTrue(ResumePolicy.stopTunnel(ResumePolicy.next(true, false, true, NONE), true));
+    }
+
+    @Test public void stopTunnelOnlyWhenRunningAndNotWanted() {
+        assertFalse(ResumePolicy.stopTunnel(Step.OFF, false));
+        assertFalse(ResumePolicy.stopTunnel(Step.NO_LIST, false));
+        assertFalse(ResumePolicy.stopTunnel(Step.RUNNING, true));
+        assertFalse(ResumePolicy.stopTunnel(Step.WAIT_VPN, true));
+        assertFalse(ResumePolicy.stopTunnel(Step.START, true));
+    }
 }

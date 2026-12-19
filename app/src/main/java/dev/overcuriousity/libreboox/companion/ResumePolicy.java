@@ -41,4 +41,12 @@ final class ResumePolicy {
         if (vpn != Vpn.NONE) return Step.WAIT_VPN;
         return Step.START;
     }
+
+    /**
+     * True when a running tunnel must be stopped: the switch is off or no list is stored, e.g. a
+     * switch-off raced an in-flight start and the tunnel came up afterwards.
+     */
+    static boolean stopTunnel(Step step, boolean running) {
+        return running && (step == Step.OFF || step == Step.NO_LIST);
+    }
 }

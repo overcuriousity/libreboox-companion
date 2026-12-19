@@ -84,15 +84,31 @@ public class OverviewTest {
         assertEquals("not measurable by DNS", nf.get(0).result());
     }
 
+    private static JSONObject oldLine(String state, String item, String via, String result) throws Exception {
+        // An older libreboox (before `group`): state, item, via, expected, result, text.
+        return new JSONObject().put("state", state).put("item", item).put("via", via).put("expected", "—")
+            .put("result", result).put("text", item + ": " + result);
+    }
+
     @Test public void oldServerWithoutGroupsStillShows() throws Exception {
         Overview o = Overview.from(response(null,
-            line("warn", "index1.boox.com", "open (47.88.4.191)", null),
-            line("fail", "private_dns_mode", "hostname", null),
-            line("ok", "a.boox.com", "DNS → 0.0.0.0", null)), FilterState.Kind.ON, 5);
+            oldLine("warn", "index1.boox.com", "block list", "open (47.88.4.191)"),
+            oldLine("fail", "private_dns_mode", "Android setting", "hostname"),
+            oldLine("ok", "a.boox.com", "block list", "DNS → 0.0.0.0"),
+            oldLine("ok", "b.boox.com", "block list", "DNS → libreboox"),
+            oldLine("ok", "clusterHost.onyxHostBaseUrl", "cluster entry", "libreboox"),
+            oldLine("info", "c.example.com", "not listed", "open (1.2.3.4)"),
+            oldLine("info", "d.boox.com", "block list", "not measured"),
+            oldLine("info", "private_dns_specifier", "Android setting", "unset"),
+            oldLine("info", "e.example.com", "", "open")), FilterState.Kind.ON, 5);
         assertEquals(2, o.problems().size());
         assertEquals("index1.boox.com reachable (47.88.4.191)", o.problems().get(0));
         assertFalse(o.allGood());
-        assertEquals(List.of("a.boox.com"), hosts(o.sections().get(Overview.Group.NOT_FILTERED)).subList(0, 1));
+        assertEquals(List.of("a.boox.com"), hosts(o.sections().get(Overview.Group.BLOCKED)));
+        assertEquals(List.of("b.boox.com", "clusterHost.onyxHostBaseUrl"), hosts(o.sections().get(Overview.Group.LIBREBOOX)));
+        // not listed lines, then the server's notMeasured addresses; unmeasured and settings lines are info (hidden)
+        assertEquals(List.of("c.example.com", "59.41.197.202", "119.23.143.188"), hosts(o.sections().get(Overview.Group.NOT_FILTERED)));
+        assertTrue(o.sections().get(Overview.Group.CUSTOM).isEmpty());
         // no rows and no notMeasured at all: no crash
         assertTrue(Overview.from(new JSONObject(), FilterState.Kind.ON, 5).allGood());
     }

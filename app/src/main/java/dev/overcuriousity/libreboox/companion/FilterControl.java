@@ -62,6 +62,8 @@ public final class FilterControl extends BroadcastReceiver {
 
         @Override public void onStarted() {
             FilterState s = stateOrNull();
+            // Switched off while this start was in flight: take the tunnel down again.
+            if (s != null && !s.switchOn()) { DnsFilterService.stopNow(); return; }
             if (s != null) s.onStarted();
             endPause(app, true);
         }
@@ -133,9 +135,13 @@ public final class FilterControl extends BroadcastReceiver {
     static void apply(Context context, boolean fromResumeJob) {
         FilterState s = state(context);
         ResumePolicy.Vpn vpn = vpnNetworks(app);
-        switch (ResumePolicy.next(s.switchOn(), s.listStored(), DnsFilterService.running(), vpn)) {
+        boolean running = DnsFilterService.running();
+        ResumePolicy.Step step = ResumePolicy.next(s.switchOn(), s.listStored(), running, vpn);
+        switch (step) {
             case OFF:
             case NO_LIST: // the list fetch (C6) starts it later
+                // A tunnel that came up behind an OFF switch (a raced start) goes down here.
+                if (ResumePolicy.stopTunnel(step, running)) DnsFilterService.stopNow();
                 endPause(app, !fromResumeJob);
                 return;
             case RUNNING:

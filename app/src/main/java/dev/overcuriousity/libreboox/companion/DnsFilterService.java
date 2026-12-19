@@ -251,7 +251,12 @@ public final class DnsFilterService extends VpnService {
                     if (answer.length > MAX_UDP_ANSWER) answer = DnsMessage.servfail(q); // does not fit one reply packet
                     write(out, udp, answer);
                 } catch (RuntimeException e) {
-                    Log.w(TAG, "answer dropped: " + e.getClass().getSimpleName());
+                    Log.w(TAG, "answer failed: " + e.getClass().getSimpleName());
+                    try {
+                        write(out, udp, DnsMessage.servfail(q)); // the asker gets an answer, not a timeout
+                    } catch (RuntimeException again) {
+                        Log.w(TAG, "answer dropped: " + again.getClass().getSimpleName());
+                    }
                 }
             });
         } catch (RejectedExecutionException full) {

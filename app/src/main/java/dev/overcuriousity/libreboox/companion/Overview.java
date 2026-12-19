@@ -87,9 +87,18 @@ final class Overview {
             case "info": return Group.INFO;
             default: break;
         }
-        // An older libreboox sends no group: warnings and failures are problems, the rest is not filtered.
+        // An older libreboox sends no group: warnings and failures are problems, the rest by its route.
         String state = line.optString("state");
-        return "warn".equals(state) || "fail".equals(state) ? Group.PROBLEM : Group.NOT_FILTERED;
+        if ("warn".equals(state) || "fail".equals(state)) return Group.PROBLEM;
+        boolean ok = "ok".equals(state);
+        switch (line.optString("via")) {
+            case "cluster entry": return ok ? Group.LIBREBOOX : Group.INFO;
+            case "block list":
+                if (!ok) return Group.INFO;
+                return line.optString("result").contains("libreboox") ? Group.LIBREBOOX : Group.BLOCKED;
+            case "not listed": return Group.NOT_FILTERED;
+            default: return Group.INFO;
+        }
     }
 
     /** "index1.boox.com reachable (47.88.4.191)": host and what was measured. */
