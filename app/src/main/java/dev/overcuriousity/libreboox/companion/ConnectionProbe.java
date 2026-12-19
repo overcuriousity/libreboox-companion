@@ -31,7 +31,7 @@ final class ConnectionProbe {
     /** "open", "refused", "timeout" or "unreachable". */
     interface Connector { String connect(InetAddress address, int port, int timeoutMs); }
 
-    static final int TIMEOUT_MS = 3000, PARALLEL = 8, MAX_HOSTS = 200, MAX_ADDRESSES = 16;
+    static final int TIMEOUT_MS = 3000, PARALLEL = 8, MAX_HOSTS = 600, MAX_ADDRESSES = 16;
     private static final Pattern IPV4 = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}");
     private static final Pattern HOST = Pattern.compile("[a-zA-Z0-9.-]{1,253}");
     private static final String[] PARTS = {"clusterHost", "ossConfig", "couchbase", "messageCouchbase"};

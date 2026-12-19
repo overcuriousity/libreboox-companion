@@ -143,6 +143,7 @@
     <string name="provisioned_connected">Conectado a %1$s</string>
     <string name="usb_debugging_still_on">La depuración USB sigue activada: desactívala en Opciones para desarrolladores</string>
     <string name="notification_channel_setup">Configuración</string>
+    <string name="filter_hint">La aplicación complementaria puede bloquear los servidores de seguimiento y de prueba de BOOX en esta tableta. Está desactivado. Abre Comprobar conexiones para activarlo.</string>
     <string name="check_connections">Comprobar conexiones</string>
     <string name="progress_checking_connections">Comprobando conexiones…</string>
     <string name="connections_explanation">Busca cada host de BOOX y de terceros que libreboox indica y abre una conexión con él sin enviar nada, lee la entrada de servidor y los ajustes de red que usa esta tableta, y envía el resultado a libreboox. libreboox lo compara con lo que espera; el mismo resultado aparece en su página Tablet.</string>

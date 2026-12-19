@@ -85,4 +85,39 @@ public class ServerClientTest {
         assertFalse(TransitionController.revokeFailed(null));
         assertFalse(TransitionController.revokeFailed(new org.json.JSONObject().put("revoke","none")));
     }
+    @Test public void filterParsesListedAndCustom() throws Exception {
+        org.json.JSONObject body=new org.json.JSONObject("{\"version\":1,\"listed\":[\"a.example\"],\"custom\":[\"*.b.example\"]}");
+        FilterList l=ServerClient.filterList("libreboox.test",new ServerClient.FilterSource(){
+            public org.json.JSONObject filter(){return body;}
+            public String blocklist(){throw new AssertionError("public list must not be read");}});
+        assertEquals(java.util.List.of("a.example"),l.listed());
+        assertEquals(java.util.List.of("b.example"),l.custom());
+    }
+    @Test public void filterFallsBackToPublicListOn404() throws Exception {
+        FilterList l=ServerClient.filterList("libreboox.test",new ServerClient.FilterSource(){
+            public org.json.JSONObject filter()throws Exception{throw ServerClient.httpError(404,true);}
+            public String blocklist(){return "# hosts\nx.example\nlibreboox.test\n";}});
+        assertEquals(java.util.List.of("x.example"),l.listed());
+        assertEquals(0,l.custom().size());
+    }
+    @Test public void filterDoesNotFallBackOnOtherFailures() {
+        int[] codes={401,403,500};
+        for(int code:codes){
+            try{
+                ServerClient.filterList("libreboox.test",new ServerClient.FilterSource(){
+                    public org.json.JSONObject filter()throws Exception{throw ServerClient.httpError(code,true);}
+                    public String blocklist(){throw new AssertionError("no fallback on "+code);}});
+                fail(""+code);
+            }catch(Exception e){assertTrue(e instanceof UserError);}
+        }
+        try{
+            ServerClient.filterList("libreboox.test",new ServerClient.FilterSource(){
+                public org.json.JSONObject filter()throws Exception{throw new java.io.IOException("offline");}
+                public String blocklist(){throw new AssertionError("no fallback offline");}});
+            fail();
+        }catch(Exception e){assertTrue(e instanceof java.io.IOException);}
+    }
+    @Test public void filterPathIsTheCompanionRoute() {
+        assertEquals("https://libreboox.test/api/v1/companion/filter",ServerClient.url("https://libreboox.test","filter"));
+    }
 }

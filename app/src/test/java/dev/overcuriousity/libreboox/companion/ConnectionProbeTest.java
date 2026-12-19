@@ -89,4 +89,14 @@ public class ConnectionProbeTest {
         try { ConnectionProbe.measure(new JSONObject().put("version", 2), "h", null, settings, 0, FAKE_DNS, (a, p, t) -> "open"); fail(); }
         catch (java.io.IOException expected) { }
     }
+
+    @Test public void measuresEveryHostLibrebooxAsksFor() throws Exception {
+        assertEquals(600, ConnectionProbe.MAX_HOSTS);
+        JSONArray names = new JSONArray();
+        for (int i = 0; i < 570; i++) names.put("h" + i + ".example");
+        JSONObject reference = new JSONObject().put("version", 1).put("port", 443).put("hosts", names).put("settings", new JSONArray());
+        JSONObject r = ConnectionProbe.measure(reference, "libreboox.test", null, new java.util.HashMap<>(), 0L,
+            h -> new java.net.InetAddress[0], (a, p, t) -> "open");
+        assertEquals(570, r.getJSONArray("hosts").length());
+    }
 }

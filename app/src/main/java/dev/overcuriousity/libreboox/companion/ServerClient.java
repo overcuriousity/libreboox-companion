@@ -7,7 +7,19 @@ final class ServerClient {
  static JSONObject endpoints(String base,String token)throws Exception {return request(url(base,"endpoints"),"GET",null,token);}
  // What to measure, and the measurement (answered with libreboox's judged rows).
  static JSONObject reference(String base,String token)throws Exception {return request(url(base,"reference"),"GET",null,token);}
- static JSONObject probe(String base,String token,JSONObject report)throws Exception {return request(url(base,"probe"),"POST",report,token);}
+ // A probe answer carries one judged line per host (up to ConnectionProbe.MAX_HOSTS, about 300 bytes each): 1 MiB.
+ static JSONObject probe(String base,String token,JSONObject report)throws Exception {return request(url(base,"probe"),"POST",report,token,1048576);}
+ /** What the DNS filter blocks: {"version":1,"listed":[...],"custom":[...]}; older servers answer 404. */
+ static JSONObject filter(String base,String token)throws Exception {return request(url(base,"filter"),"GET",null,token,1048576);}
+ interface FilterSource { JSONObject filter() throws Exception; String blocklist() throws Exception; }
+ /** The filter list; only an HTTP 404 (older libreboox without the route) falls back to the public block list, without custom entries. */
+ static FilterList filterList(String base,String token,String serverHost)throws Exception {return filterList(serverHost,new FilterSource(){public JSONObject filter()throws Exception{return ServerClient.filter(base,token);}public String blocklist()throws Exception{return ServerClient.blocklist(base);}});}
+ static FilterList filterList(String serverHost,FilterSource source)throws Exception {
+  JSONObject body;
+  try{body=source.filter();}
+  catch(UserError e){if(e.message==R.string.error_server_http_status&&e.args.length>0&&Integer.valueOf(404).equals(e.args[0]))return FilterList.fromPublicList(source.blocklist(),serverHost);throw e;}
+  return FilterList.fromServer(body,serverHost);
+ }
  // The notes app's counts only (NoteCount.body); libreboox answers 204.
  static void notes(String base,String token,JSONObject count)throws Exception {request(url(base,"notes"),"POST",count,token);}
  // Best effort: the server forgets this device; a failure here must not block going back.

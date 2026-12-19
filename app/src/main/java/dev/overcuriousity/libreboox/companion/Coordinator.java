@@ -39,6 +39,8 @@ final class Coordinator {
     /** The notes app's count at the last open or Check connections; null when it could not be read. */
     volatile NoteCount notes;
     volatile boolean notesCounted;
+    /** Home shows the filter hint: the filter exists, was never switched on (until switched on once). */
+    volatile boolean filterHint;
 
     private Coordinator(Context context) {
         this.context = context;
@@ -79,6 +81,7 @@ final class Coordinator {
             try { connection = new ConnectionState(controller.localStatus()); }
             catch (Exception ignored) { connection = new ConnectionState(new JSONObject()); }
         }
+        try { filterHint = FilterControl.state(context).hintPending(); } catch (Exception e) { filterHint = false; }
         try { usbDebugging = UsbDebugging.notice(UsbDebuggingSwitch.device(context, controller.state)); }
         catch (Exception e) { usbDebugging = UsbDebugging.Notice.NONE; }
     }
@@ -113,6 +116,11 @@ final class Coordinator {
                 catch (Exception e) { endpointError = error(e); serverForgot = ServerClient.forgotten(e); }
             }
             countNotes(reachable);
+            // A fresh process shows the real filter state; a pause record is respected (FilterControl.onAppOpen).
+            try { FilterControl.onAppOpen(context); } catch (Exception ignored) { }
+            if (reachable && refreshFilterList()) {
+                try { FilterControl.onAppOpen(context); } catch (Exception ignored) { } // a list that was missing may now start it
+            }
             for (AutoActions.Action a : AutoActions.decide(s, changes, reachable)) {
                 switch (a) {
                     case RESUME_CONNECTION -> { controller.resumeConnection(); message = text(R.string.connection_complete); }
@@ -150,10 +158,59 @@ final class Coordinator {
     /** Unenroll: the previous server and account back, then the server forgets the tablet. */
     void unenroll() {
         run(R.string.progress_restoring, () -> {
-            controller.restore();
+            unenrollInOrder(
+                () -> {
+                    try { FilterControl.setSwitch(context, false); }
+                    catch (Exception e) { DnsFilterService.stopNow(); throw e; } // the switch is not saved: the filter still stops
+                },
+                () -> new PrivateState(context).delete(DnsFilterService.LIST_KEY),
+                controller::restore);
             JSONObject journal = controller.state.read("transition");
             serverForgot = false;
             message = text(unenrolledMessage(journal)) + revokeNotice(journal);
+        });
+    }
+    /**
+     * The filter goes off and its list is forgotten before the BOOX settings come back. The two
+     * filter steps are best effort (like the revoke): a failure there never fails the Unenroll.
+     */
+    static void unenrollInOrder(Task filterOff, Task deleteList, Task restore) throws Exception {
+        try { filterOff.run(); } catch (Exception ignored) { }
+        try { deleteList.run(); } catch (Exception ignored) { }
+        restore.run();
+    }
+    /**
+     * Fetches libreboox's filter list and stores it (an empty answer keeps the stored list), then
+     * swaps it into a running filter. Best effort: any failure, also an unreadable answer, keeps the
+     * stored list. True when a list is stored afterwards. Runs on the worker.
+     */
+    private boolean refreshFilterList() {
+        PrivateState ps = new PrivateState(context);
+        try {
+            JSONObject profile = controller.state.read("profile");
+            String base = profile == null ? "" : profile.optString("serverURL");
+            String token = profile == null ? "" : profile.optString("companionToken");
+            if (base.isEmpty() || token.isEmpty()) return ps.exists(DnsFilterService.LIST_KEY);
+            FilterList fetched = ServerClient.filterList(base, token, java.net.URI.create(base).getHost());
+            JSONObject stored = ps.read(DnsFilterService.LIST_KEY);
+            FilterList current = FilterList.fromJson(stored == null ? new JSONObject() : stored);
+            FilterList next = FilterList.replace(current, fetched);
+            if (next.size() == 0) return ps.exists(DnsFilterService.LIST_KEY); // nothing to keep or store
+            ps.write(DnsFilterService.LIST_KEY, next.toJson());
+            DnsFilterService.reload(context);
+            return true;
+        } catch (Exception e) { // includes JSONException: the stored list stays
+            return ps.exists(DnsFilterService.LIST_KEY);
+        }
+    }
+    /**
+     * The owner's filter switch. Turning on fetches the list first; without any list the state is
+     * "No block list yet" and nothing starts. Turning off stops it and ends any pause.
+     */
+    void setFilter(boolean on) {
+        run(R.string.progress_checking_server, () -> {
+            if (on) refreshFilterList();
+            FilterControl.setSwitch(context, on);
         });
     }
     /** needs_signin: BOOX settings are back, the previous BOOX account is not signed in again. */
@@ -190,6 +247,7 @@ final class Coordinator {
                 ConnectionProbe.SYSTEM_RESOLVER, ConnectionProbe.SOCKET);
             connectionRows = ServerClient.probe(base, token, report).getJSONArray("rows");
             countNotes(true);
+            refreshFilterList();
             message = "";
         });
     }

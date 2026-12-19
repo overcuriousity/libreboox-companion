@@ -94,7 +94,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             case SUSPENDED, ATTENTION -> R.string.attention_heading;
         };
         connectionStatus.setText(state.screen == ConnectionState.Screen.SETUP || state.server.isEmpty() ? getString(title) : getString(R.string.heading_server, getString(title), state.server));
-        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.connectionRows) + System.identityHashCode(coordinator.blockHosts) + coordinator.notesCounted + coordinator.notes;
+        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.connectionRows) + System.identityHashCode(coordinator.blockHosts) + coordinator.notesCounted + coordinator.notes + coordinator.filterHint;
         if (key.equals(rendered)) return;
         rendered = key; content.removeAllViews();
         if ("connections".equals(page)) { button(R.string.back_home, () -> navigate("home")); connections(); blockList(); }
@@ -119,8 +119,10 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (!coordinator.statusError.isEmpty()) text(coordinator.statusError);
         // Shown once: a failed Check connections may have put the same text in the operation line.
         if (!coordinator.endpointError.isEmpty() && !coordinator.endpointError.equals(coordinator.message)) text(coordinator.endpointError);
-        if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot)
+        if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot) {
+            if (state.screen == ConnectionState.Screen.CONNECTED && coordinator.filterHint) text(R.string.filter_hint);
             button(R.string.check_connections, () -> navigate("connections"));
+        }
         if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, 48, this::confirmUnenroll);
         small(getString(R.string.disclaimer));
     }

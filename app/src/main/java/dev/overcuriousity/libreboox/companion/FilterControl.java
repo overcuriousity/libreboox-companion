@@ -104,6 +104,16 @@ public final class FilterControl extends BroadcastReceiver {
         };
     }
 
+    /**
+     * The app was opened: shows the real state of a fresh process. With a pause record the open goes
+     * through the resume job's turn-taking check ({@link ResumePolicy#decide}), so it never calls
+     * prepare() or starts while the grace window runs or a VPN is, or may be, there. Off the main thread.
+     */
+    static void onAppOpen(Context context) {
+        state(context);
+        apply(context, new PrivateState(app).exists(PAUSE_KEY));
+    }
+
     /** The owner's switch. Off: stops the filter and forgets any pause and resume watch. Off the main thread. */
     static void setSwitch(Context context, boolean on) throws Exception {
         FilterState s = state(context);
