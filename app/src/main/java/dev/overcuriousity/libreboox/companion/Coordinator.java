@@ -43,8 +43,6 @@ final class Coordinator {
     /** The notes app's count at the last open or Check connections; null when it could not be read. */
     volatile NoteCount notes;
     volatile boolean notesCounted;
-    /** Home shows the filter hint: the filter exists, was never switched on (until switched on once). */
-    volatile boolean filterHint;
 
     private Coordinator(Context context) {
         this.context = context;
@@ -89,7 +87,6 @@ final class Coordinator {
             JSONObject stored = new PrivateState(context).read(DnsFilterService.LIST_KEY);
             filterSize = stored == null ? 0 : FilterList.fromJson(stored).size();
         } catch (Exception e) { filterSize = 0; }
-        try { filterHint = FilterControl.state(context).hintPending(); } catch (Exception e) { filterHint = false; }
         try { usbDebugging = UsbDebugging.notice(UsbDebuggingSwitch.device(context, controller.state)); }
         catch (Exception e) { usbDebugging = UsbDebugging.Notice.NONE; }
     }

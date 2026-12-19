@@ -5,6 +5,12 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-19
+
+### Fixed
+- The BOOX filter can be found and turned on: the home screen always shows its status and one button (**Turn BOOX filter on** / **Turn BOOX filter off** / **Allow and turn on**); Check connections shows the same panel. The stock switch, which e-paper drew as a faint grey circle, is gone, and so is the one-time home hint.
+- Wording: the list size reads "N hosts on the list" unless the filter is on ("N hosts blocked"); every filter text says "BOOX filter" and no longer points at a switch or a Resume button.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

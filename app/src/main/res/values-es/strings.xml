@@ -143,7 +143,6 @@
     <string name="provisioned_connected">Conectado a %1$s</string>
     <string name="usb_debugging_still_on">La depuración USB sigue activada: desactívala en Opciones para desarrolladores</string>
     <string name="notification_channel_setup">Configuración</string>
-    <string name="filter_hint">La aplicación complementaria puede bloquear los servidores de seguimiento y de prueba de BOOX en esta tableta. Está desactivado. Abre Comprobar conexiones para activarlo.</string>
     <string name="check_connections">Comprobar conexiones</string>
     <string name="progress_checking_connections">Comprobando conexiones…</string>
     <string name="connections_not_checked">Aún no comprobado.</string>
@@ -155,21 +154,6 @@
     <string name="unenrolled_needs_signin">Dada de baja: se han restaurado los ajustes de BOOX, pero la cuenta BOOX no está como antes. Inicia sesión con una cuenta BOOX en los ajustes de BOOX si quieres usar una. Para volver a conectar con libreboox, configura la tableta por USB desde la app web de libreboox (Set up tablet).</string>
     <string name="error_server_forgot_tablet">libreboox ya no reconoce esta tableta (se eliminó allí). Toca Dar de baja y luego vuelve a configurarla por USB.</string>
     <string name="usb_debugging_on">La depuración USB está activada. Desactívala en Opciones para desarrolladores cuando ya no la necesites.</string>
-    <string name="filter_state_off">Filtro desactivado</string>
-    <string name="filter_state_starting">Filtro iniciándose…</string>
-    <string name="filter_state_on">Filtro activado</string>
-    <string name="filter_state_paused">Filtro en pausa: hay otra VPN activa. Los hosts de BOOX no se bloquean hasta que se desconecte; el filtro se reanuda solo.</string>
-    <string name="filter_state_not_allowed">El filtro está activado, pero Android aún no lo ha permitido. Toca Reanudar y permite la conexión; solo transporta consultas de nombres.</string>
-    <string name="filter_state_no_list">Aún no hay lista de bloqueo. Comprueba las conexiones mientras libreboox sea accesible y vuelve a activar el filtro.</string>
-    <string name="filter_resume">Reanudar</string>
-    <plurals name="filter_hosts_blocked">
-        <item quantity="one">%d host bloqueado</item>
-        <item quantity="many">%d hosts bloqueados</item>
-        <item quantity="other">%d hosts bloqueados</item>
-    </plurals>
-    <string name="filter_problem_off">El filtro está desactivado: los hosts de la lista pueden ser accesibles</string>
-    <string name="filter_problem_not_allowed">Android no permite el filtro: los hosts de la lista pueden ser accesibles</string>
-    <string name="filter_problem_no_list">El filtro aún no tiene lista de bloqueo: los hosts de la lista pueden ser accesibles</string>
     <string name="verdict_ok">✓ Todo como se espera</string>
     <string name="verdict_problems">⚠ No todo es como se espera</string>
     <string name="connections_checked_today">Comprobado hoy %1$s</string>
@@ -190,8 +174,30 @@
     <string name="page_previous">Anteriores 20</string>
     <string name="page_next">Siguientes 20</string>
     <string name="not_measurable">no medible por DNS</string>
-    <string name="filter_label_paused">Filtro en pausa</string>
-    <string name="filter_label_not_allowed">El filtro necesita el permiso de Android</string>
-    <string name="filter_label_no_list">El filtro no tiene lista de bloqueo</string>
     <string name="problems_unnamed">libreboox encontró un problema pero no nombra ningún host. Mira su página Tablet.</string>
+    <string name="filter_status_off">Filtro BOOX: desactivado</string>
+    <string name="filter_status_starting">Filtro BOOX: iniciándose…</string>
+    <plurals name="filter_status_on">
+        <item quantity="one">Filtro BOOX: activado — %d host bloqueado</item>
+        <item quantity="many">Filtro BOOX: activado — %d hosts bloqueados</item>
+        <item quantity="other">Filtro BOOX: activado — %d hosts bloqueados</item>
+    </plurals>
+    <string name="filter_status_paused">Filtro BOOX: en pausa — hay otra VPN activa</string>
+    <string name="filter_status_not_allowed">Filtro BOOX: necesita el permiso de Android</string>
+    <string name="filter_status_no_list">Filtro BOOX: aún no hay lista de bloqueo</string>
+    <plurals name="filter_hosts_on_list">
+        <item quantity="one">%d host en la lista</item>
+        <item quantity="many">%d hosts en la lista</item>
+        <item quantity="other">%d hosts en la lista</item>
+    </plurals>
+    <string name="filter_note_off">Bloquea los servidores de seguimiento y de prueba de BOOX en esta tableta. Android lo muestra como una VPN; solo transporta consultas de nombres.</string>
+    <string name="filter_note_paused">Android permite una sola VPN a la vez. Los hosts de BOOX no se bloquean mientras la otra VPN esté conectada; el filtro BOOX se vuelve a activar solo cuando se desconecte.</string>
+    <string name="filter_note_not_allowed">El filtro BOOX está activado, pero Android aún no lo ha permitido. Toca Permitir y activar y confirma el diálogo de Android. La conexión solo transporta consultas de nombres.</string>
+    <string name="filter_note_no_list">La lista de bloqueo viene de libreboox, que aún no ha respondido. El filtro BOOX se inicia solo en cuanto libreboox sea accesible; Activar filtro BOOX lo vuelve a intentar ahora.</string>
+    <string name="filter_turn_on">Activar filtro BOOX</string>
+    <string name="filter_turn_off">Desactivar filtro BOOX</string>
+    <string name="filter_allow">Permitir y activar</string>
+    <string name="filter_problem_off">El filtro BOOX está desactivado: los hosts de la lista pueden ser accesibles</string>
+    <string name="filter_problem_not_allowed">Android no permite el filtro BOOX: los hosts de la lista pueden ser accesibles</string>
+    <string name="filter_problem_no_list">El filtro BOOX aún no tiene lista de bloqueo: los hosts de la lista pueden ser accesibles</string>
 </resources>

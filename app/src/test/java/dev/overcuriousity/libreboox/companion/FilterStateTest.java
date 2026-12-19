@@ -125,26 +125,6 @@ public class FilterStateTest {
         assertEquals(FilterState.Kind.ON, running.kind());
     }
 
-    @Test public void hintPendingUntilSwitchedOnOnce() throws Exception {
-        Fake store = new Fake();
-        FilterState s = new FilterState(store);
-        assertTrue(s.hintPending());
-        s.setSwitch(true);
-        assertFalse(s.hintPending());
-        s.setSwitch(false);
-        assertFalse(s.hintPending());
-        assertFalse(new FilterState(store).hintPending());
-    }
-
-    @Test public void hintCanBeDismissedWithoutSwitchingOn() throws Exception {
-        Fake store = new Fake();
-        FilterState s = new FilterState(store);
-        s.hintDone();
-        assertFalse(s.hintPending());
-        assertFalse(s.switchOn());
-        assertFalse(new FilterState(store).hintPending());
-    }
-
     @Test public void unreadableStoreMeansOff() {
         FilterState.Store broken = new FilterState.Store() {
             public JSONObject read() throws Exception { throw new Exception("bad tag"); }

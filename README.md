@@ -33,22 +33,24 @@ release APK is unsigned; use the debug variant for qualification.
 
 ## DNS filter
 
-An optional, DNS-only filter. The app runs a local VpnService; only DNS lookups go through the
+An optional, DNS-only filter, shown in the app as the "BOOX filter". The app runs a local VpnService; only DNS lookups go through the
 tunnel (no default route, never always-on or lockdown). Names on the list, and their subdomains,
 get `0.0.0.0` / `::`; everything else is forwarded to the network's own DNS server. The list is
 libreboox's block list plus the owner's custom entries (edited in libreboox's web app), fetched
 from `GET /api/v1/companion/filter`; an older libreboox without that route gives the public
 `/blocklist.txt` only.
 
-- The filter is off after USB setup. The switch is on the Check connections page, which is also
-  the overview (verdict, problems by name, folded sections); the home screen hints at it until the
-  filter was first switched on.
+- The filter is off after USB setup. The home screen and the Check connections page (also the
+  overview: verdict, problems by name, folded sections) both show the same panel: a status line
+  ("BOOX filter: off", "on — N hosts blocked", "paused — another VPN is active", ...) and one button
+  that says what it does (**Turn BOOX filter on** / **Turn BOOX filter off** / **Allow and turn
+  on**). While it is not on, the count reads "N hosts on the list".
 - It needs Android's VPN permission: USB setup grants it (appops `ACTIVATE_VPN`), otherwise
-  Android's one-time dialog appears via the Resume button.
-- Another VPN (e.g. WireGuard) takes the slot: the filter shows "Filter paused" and resumes by
-  itself once that VPN is gone, at the earliest 30 s after it was pushed out. If the filter is
-  pushed out and no other VPN appears (e.g. "Disconnect" in Android's VPN dialog), it ends off and
-  the switch turns off.
+  Android's one-time dialog appears via **Allow and turn on** (not while another VPN is up).
+- Another VPN (e.g. WireGuard) takes the slot: the panel shows "BOOX filter: paused — another VPN
+  is active" and the filter turns back on by itself once that VPN is gone, at the earliest 30 s
+  after it was pushed out. If the filter is pushed out and no other VPN appears (e.g. "Disconnect"
+  in Android's VPN dialog), it ends off.
 - It starts by itself about 8 s after a reboot, only if no other VPN is up. Force-stop leaves
   normal DNS; opening the app brings the filter back.
 - Strict Private DNS bypasses the filter.

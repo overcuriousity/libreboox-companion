@@ -52,7 +52,7 @@ public class OverviewTest {
             assertEquals(1, o.problems().size());
             assertTrue(o.problems().get(0), o.problems().get(0).contains("listed hosts may be reachable"));
         }
-        assertEquals("Filter is off — listed hosts may be reachable", Overview.from(ok, FilterState.Kind.OFF, 5).problems().get(0));
+        assertEquals("BOOX filter is off — listed hosts may be reachable", Overview.from(ok, FilterState.Kind.OFF, 5).problems().get(0));
     }
 
     @Test public void pausedIsNotAProblem() throws Exception {

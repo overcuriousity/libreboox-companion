@@ -10,7 +10,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import org.json.JSONObject;
 
@@ -92,11 +91,11 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             case SUSPENDED, ATTENTION -> R.string.attention_heading;
         };
         connectionStatus.setText(state.screen == ConnectionState.Screen.SETUP || state.server.isEmpty() ? getString(title) : getString(R.string.heading_server, getString(title), state.server));
-        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.probeResponse) + coordinator.filterSize + filterKind() + openSection + sectionPage + coordinator.notesCounted + coordinator.notes + coordinator.filterHint;
-        // The filter reports "on" a moment after the switch: look again until it has settled (no animation).
+        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.probeResponse) + coordinator.filterSize + filterKind() + openSection + sectionPage + coordinator.notesCounted + coordinator.notes;
+        // The filter reports "on" a moment after it was turned on: look again until it has settled (no animation).
         content.removeCallbacks(settle);
         if (filterKind() != FilterState.Kind.STARTING) settleTries = 0;
-        else if ("connections".equals(page) && settleTries++ < 10) content.postDelayed(settle, 1500);
+        else if (settleTries++ < 10) content.postDelayed(settle, 1500);
         if (resumeAfterConsent && !coordinator.busy()) { resumeAfterConsent = false; coordinator.setFilter(true); }
         if (key.equals(rendered)) return;
         rendered = key; content.removeAllViews();
@@ -123,7 +122,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         // Shown once: a failed Check connections may have put the same text in the operation line.
         if (!coordinator.endpointError.isEmpty() && !coordinator.endpointError.equals(coordinator.message)) text(coordinator.endpointError);
         if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot) {
-            if (state.screen == ConnectionState.Screen.CONNECTED && coordinator.filterHint) text(R.string.filter_hint);
+            if (state.screen == ConnectionState.Screen.CONNECTED) filterPanel(filterKind());
             button(R.string.check_connections, () -> navigate("connections"));
         }
         if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, 48, this::confirmUnenroll);
@@ -177,45 +176,58 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (consent == null) coordinator.setFilter(true);
         else startActivityForResult(consent, REQUEST_VPN);
     }
-    /** The filter card: what the filter is doing now, its switch, and how many hosts it blocks. */
-    private void filterCard(FilterState.Kind kind) {
-        boolean noted = kind == FilterState.Kind.PAUSED_OTHER_VPN || kind == FilterState.Kind.NOT_ALLOWED || kind == FilterState.Kind.NO_LIST;
-        int label = switch (kind) {
-            case OFF -> R.string.filter_state_off;
-            case STARTING -> R.string.filter_state_starting;
-            case ON -> R.string.filter_state_on;
-            case PAUSED_OTHER_VPN -> R.string.filter_label_paused;
-            case NOT_ALLOWED -> R.string.filter_label_not_allowed;
-            case NO_LIST -> R.string.filter_label_no_list;
-        };
-        int note = switch (kind) {
-            case PAUSED_OTHER_VPN -> R.string.filter_state_paused;
-            case NOT_ALLOWED -> R.string.filter_state_not_allowed;
-            default -> R.string.filter_state_no_list;
-        };
+    /**
+     * The BOOX filter panel, the same on home and on Check connections: a bold status line, what it
+     * means, the hosts count ("blocked" only while on), and one button that says what it will do.
+     * While an operation runs the button is disabled and the status shows the stored state.
+     */
+    private void filterPanel(FilterState.Kind kind) {
+        int n = coordinator.filterSize;
         LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
         int p = dp(12); card.setPadding(p, p, p, p); card.setBackground(Epaper.frame(operation));
-        Switch toggle = new Switch(this);
-        // Shows what the filter really is, never what was tapped: the listener goes on after the state is set.
-        toggle.setChecked(kind != FilterState.Kind.OFF);
-        toggle.setText(label);
-        Epaper.text(toggle, 22, true);
-        toggle.setEnabled(!coordinator.busy());
-        toggle.setOnCheckedChangeListener((v, checked) -> {
-            if (coordinator.busy()) { rendered = ""; changed(); return; }
-            coordinator.setFilter(checked);
-            rendered = ""; changed(); // until the operation ends the switch shows the stored state
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(8), 0, dp(8)); card.setLayoutParams(lp);
+        String status = switch (kind) {
+            case OFF -> getString(R.string.filter_status_off);
+            case STARTING -> getString(R.string.filter_status_starting);
+            case ON -> getResources().getQuantityString(R.plurals.filter_status_on, n, n);
+            case PAUSED_OTHER_VPN -> getString(R.string.filter_status_paused);
+            case NOT_ALLOWED -> getString(R.string.filter_status_not_allowed);
+            case NO_LIST -> getString(R.string.filter_status_no_list);
+        };
+        TextView head = new TextView(this); head.setText(status); Epaper.text(head, 21, true); card.addView(head);
+        int note = switch (kind) {
+            case OFF -> R.string.filter_note_off;
+            case PAUSED_OTHER_VPN -> R.string.filter_note_paused;
+            case NOT_ALLOWED -> R.string.filter_note_not_allowed;
+            case NO_LIST -> R.string.filter_note_no_list;
+            case STARTING, ON -> 0;
+        };
+        if (note != 0) cardText(card, getString(note));
+        if (FilterPanel.count(kind, n) == FilterPanel.Count.ON_THE_LIST) cardText(card, getResources().getQuantityString(R.plurals.filter_hosts_on_list, n, n));
+        Button button = new Button(this);
+        FilterPanel.Action action = FilterPanel.action(kind);
+        button.setText(switch (action) {
+            case TURN_ON -> R.string.filter_turn_on;
+            case TURN_OFF -> R.string.filter_turn_off;
+            case ALLOW -> R.string.filter_allow;
         });
-        card.addView(toggle);
-        if (noted) {
-            TextView explanation = new TextView(this); explanation.setText(note); Epaper.text(explanation, 18, false); explanation.setPadding(0, dp(8), 0, 0); card.addView(explanation);
-        }
-        TextView count = new TextView(this);
-        int n = coordinator.filterSize;
-        count.setText(getResources().getQuantityString(R.plurals.filter_hosts_blocked, n, n)); Epaper.text(count, 18, false); count.setPadding(0, dp(8), 0, 0);
-        card.addView(count);
+        Epaper.button(button, 12);
+        button.setEnabled(!coordinator.busy());
+        button.setOnClickListener(v -> {
+            if (coordinator.busy()) return;
+            switch (action) {
+                case TURN_ON -> coordinator.setFilter(true);
+                case TURN_OFF -> coordinator.setFilter(false);
+                case ALLOW -> resumeFilter();
+            }
+            rendered = ""; changed(); // until the operation ends the panel shows the stored state
+        });
+        card.addView(button);
         content.addView(card);
-        if (kind == FilterState.Kind.NOT_ALLOWED) button(R.string.filter_resume, this::resumeFilter);
+    }
+    private void cardText(LinearLayout card, String value) {
+        TextView view = new TextView(this); view.setText(value); Epaper.text(view, 18, false); view.setPadding(0, dp(8), 0, 0); card.addView(view);
     }
     private void sectionButton(Overview o, Overview.Group group, int label) {
         int count = o.sections().get(group).size();
@@ -242,10 +254,10 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (sectionPage > 0) button(R.string.page_previous, () -> { sectionPage--; rendered = ""; changed(); });
         if (to < entries.size()) button(R.string.page_next, () -> { sectionPage++; rendered = ""; changed(); });
     }
-    /** Overview C: the filter card, libreboox's verdict on the last measurement, problems by name, folded lists. */
+    /** Overview C: the BOOX filter panel, libreboox's verdict on the last measurement, problems by name, folded lists. */
     private void connections() {
         FilterState.Kind kind = filterKind();
-        filterCard(kind);
+        filterPanel(kind);
         JSONObject response = coordinator.probeResponse;
         if (response != shownResponse) { shownResponse = response; openSection = null; sectionPage = 0; }
         if (response == null) {

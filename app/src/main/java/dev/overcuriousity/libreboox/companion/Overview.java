@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /**
  * What the Check connections page shows, made from libreboox's probe answer and the filter's state:
  * the problems by name and the folded sections. libreboox judges; the companion's only own judgement
- * is "the filter is not running". Pure Java.
+ * is "the BOOX filter is not running". Pure Java.
  */
 final class Overview {
     enum Group { PROBLEM, BLOCKED, LIBREBOOX, CUSTOM, NOT_FILTERED, INFO }
@@ -36,9 +36,9 @@ final class Overview {
     /** The English problem line for a filter that is not running; null when nothing is wrong. */
     static String filterProblem(FilterState.Kind kind) {
         return switch (kind) {
-            case OFF -> "Filter is off — listed hosts may be reachable";
-            case NOT_ALLOWED -> "Filter is not allowed by Android — listed hosts may be reachable";
-            case NO_LIST -> "Filter has no block list yet — listed hosts may be reachable";
+            case OFF -> "BOOX filter is off — listed hosts may be reachable";
+            case NOT_ALLOWED -> "BOOX filter is not allowed by Android — listed hosts may be reachable";
+            case NO_LIST -> "BOOX filter has no block list yet — listed hosts may be reachable";
             case STARTING, ON, PAUSED_OTHER_VPN -> null;
         };
     }

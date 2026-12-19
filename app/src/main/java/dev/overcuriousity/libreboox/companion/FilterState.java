@@ -3,9 +3,9 @@ package dev.overcuriousity.libreboox.companion;
 import org.json.JSONObject;
 
 /**
- * The DNS filter's state, the single place the UI reads it from. Two parts: the owner's switch and
- * the "hint shown until switched on once" flag, persisted as {@code {"on":bool,"hintDone":bool}};
- * and what the service last reported, kept in memory only (a new process starts at OFF until
+ * The DNS filter's state, the single place the UI reads it from. Two parts: the owner's switch,
+ * persisted as {@code {"on":bool}} (a "hintDone" key an older version wrote is ignored); and what
+ * the service last reported, kept in memory only (a new process starts at OFF until
  * {@link FilterControl#apply} has looked). Pure Java: the store is a small interface.
  *
  * <p>Nothing here ever means "no internet": every kind except ON leaves Android's normal DNS.
@@ -22,7 +22,7 @@ final class FilterState {
     }
 
     private final Store store;
-    private boolean on, hintDone;
+    private boolean on;
     /** What the service last reported; meaningful only while the switch is on. */
     private Kind reported = Kind.OFF;
 
@@ -34,20 +34,15 @@ final class FilterState {
         } catch (Exception unreadable) {
             // A broken file means off: the safe side, the internet keeps normal DNS.
         }
-        if (saved != null) {
-            on = saved.optBoolean("on", false);
-            hintDone = saved.optBoolean("hintDone", false);
-        }
+        if (saved != null) on = saved.optBoolean("on", false);
     }
 
     synchronized boolean switchOn() { return on; }
 
     /** The owner's switch. Persisted first; on a failed write nothing changes and the error is thrown. */
     synchronized void setSwitch(boolean value) throws Exception {
-        boolean hint = hintDone || value;
-        store.write(new JSONObject().put("on", value).put("hintDone", hint));
+        store.write(new JSONObject().put("on", value));
         on = value;
-        hintDone = hint;
         reported = value ? Kind.STARTING : Kind.OFF;
     }
 
@@ -82,15 +77,6 @@ final class FilterState {
     /** The service ended without being asked to (failure, refused start): shown as OFF. */
     synchronized void onStopped() {
         if (reported == Kind.STARTING || reported == Kind.ON) reported = Kind.OFF;
-    }
-
-    /** The home screen's "the filter exists and is off" hint, until switched on once or dismissed. */
-    synchronized boolean hintPending() { return !hintDone; }
-
-    synchronized void hintDone() throws Exception {
-        if (hintDone) return;
-        store.write(new JSONObject().put("on", on).put("hintDone", true));
-        hintDone = true;
     }
 
     /** True when a block list is stored. */
