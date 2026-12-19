@@ -193,4 +193,5 @@
     <string name="filter_label_paused">Filtro en pausa</string>
     <string name="filter_label_not_allowed">El filtro necesita el permiso de Android</string>
     <string name="filter_label_no_list">El filtro no tiene lista de bloqueo</string>
+    <string name="problems_unnamed">libreboox encontró un problema pero no nombra ningún host. Mira su página Tablet.</string>
 </resources>

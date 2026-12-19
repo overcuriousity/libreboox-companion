@@ -96,4 +96,16 @@ public class OverviewTest {
         // no rows and no notMeasured at all: no crash
         assertTrue(Overview.from(new JSONObject(), FilterState.Kind.ON, 5).allGood());
     }
+
+    @Test public void pageClampsToTheLastPage() {
+        List<Integer> l = new ArrayList<>();
+        for (int i = 0; i < 45; i++) l.add(i);
+        assertEquals(20, Overview.page(l, 0, 20).size());
+        assertEquals(5, Overview.page(l, 2, 20).size());
+        assertEquals(5, Overview.page(l, 7, 20).size());
+        assertEquals(2, Overview.lastPage(45, 20));
+        assertEquals(0, Overview.lastPage(0, 20));
+        assertTrue(Overview.page(new ArrayList<Integer>(), 3, 20).isEmpty());
+        assertEquals(20, Overview.page(l, -1, 20).size());
+    }
 }

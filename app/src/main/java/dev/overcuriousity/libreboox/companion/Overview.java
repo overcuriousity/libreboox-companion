@@ -99,6 +99,15 @@ final class Overview {
         return result.isEmpty() ? item : item + " " + result;
     }
 
+    /** The last page index that exists for this many entries (0 for none). */
+    static int lastPage(int count, int size) { return count <= 0 ? 0 : (count - 1) / size; }
+
+    /** One page of entries; a page number beyond the end (a shorter list after a new check) shows the last page. */
+    static <T> List<T> page(List<T> entries, int page, int size) {
+        int p = Math.max(0, Math.min(page, lastPage(entries.size(), size)));
+        return entries.subList(Math.min(p * size, entries.size()), Math.min(entries.size(), p * size + size));
+    }
+
     boolean allGood() { return problems.isEmpty() && !serverSaysProblems; }
     List<String> problems() { return problems; }
     Map<Group, List<Entry>> sections() { return sections; }

@@ -95,7 +95,8 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.probeResponse) + coordinator.filterSize + filterKind() + openSection + sectionPage + coordinator.notesCounted + coordinator.notes + coordinator.filterHint;
         // The filter reports "on" a moment after the switch: look again until it has settled (no animation).
         content.removeCallbacks(settle);
-        if (filterKind() == FilterState.Kind.STARTING && "connections".equals(page)) content.postDelayed(settle, 1500);
+        if (filterKind() != FilterState.Kind.STARTING) settleTries = 0;
+        else if ("connections".equals(page) && settleTries++ < 10) content.postDelayed(settle, 1500);
         if (resumeAfterConsent && !coordinator.busy()) { resumeAfterConsent = false; coordinator.setFilter(true); }
         if (key.equals(rendered)) return;
         rendered = key; content.removeAllViews();
@@ -152,6 +153,8 @@ public final class MainActivity extends Activity implements Coordinator.Observer
     }
     private static final int REQUEST_VPN = 2, PAGE = 20;
     private boolean resumeAfterConsent;
+    private JSONObject shownResponse;
+    private int settleTries;
     private final Runnable settle = this::changed;
     private Overview.Group openSection;
     private int sectionPage;
@@ -224,9 +227,10 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (!open) return;
         java.util.List<Overview.Entry> entries = o.sections().get(group);
         if (entries.isEmpty()) { text(R.string.section_empty); return; }
-        int from = sectionPage * PAGE, to = Math.min(entries.size(), from + PAGE);
+        sectionPage = Math.max(0, Math.min(sectionPage, Overview.lastPage(entries.size(), PAGE)));
+        int to = Math.min(entries.size(), sectionPage * PAGE + PAGE);
         StringBuilder body = new StringBuilder();
-        for (Overview.Entry e : entries.subList(from, to)) {
+        for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
             if (body.length() > 0) body.append('\n');
             String result = Overview.NOT_MEASURABLE.equals(e.result()) ? getString(R.string.not_measurable) : e.result();
             body.append(getString(R.string.entry_line, e.host(), result));
@@ -241,6 +245,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         FilterState.Kind kind = filterKind();
         filterCard(kind);
         JSONObject response = coordinator.probeResponse;
+        if (response != shownResponse) { shownResponse = response; openSection = null; sectionPage = 0; }
         if (response == null) {
             text(R.string.connections_not_checked);
             button(R.string.check_now, coordinator::checkConnections);
@@ -254,7 +259,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         text(getString(android.text.format.DateUtils.isToday(o.checkedAt()) ? R.string.connections_checked_today : R.string.connections_checked_at, when));
         button(R.string.check_again, coordinator::checkConnections);
         TextView head = new TextView(this); head.setText(R.string.problems_heading); Epaper.text(head, 20, true); head.setPadding(0, dp(16), 0, dp(4)); content.addView(head);
-        if (o.problems().isEmpty()) text(R.string.problems_none);
+        if (o.problems().isEmpty()) text(o.allGood() ? R.string.problems_none : R.string.problems_unnamed);
         for (String problem : o.problems()) text(getString(R.string.problem_line, problem));
         sectionButton(o, Overview.Group.BLOCKED, R.string.section_blocked);
         sectionButton(o, Overview.Group.LIBREBOOX, R.string.section_libreboox);

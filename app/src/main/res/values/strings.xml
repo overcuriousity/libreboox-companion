@@ -192,4 +192,5 @@
     <string name="filter_label_paused">Filter paused</string>
     <string name="filter_label_not_allowed">Filter needs Android\'s permission</string>
     <string name="filter_label_no_list">Filter has no block list</string>
+    <string name="problems_unnamed">libreboox found a problem but named no host. See its Tablet page.</string>
 </resources>
