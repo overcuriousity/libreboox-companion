@@ -141,18 +141,43 @@ public class OverviewTest {
         Overview o = Overview.from(r, FilterState.Kind.ON, 5);
         List<Overview.Service> s = o.services();
         assertEquals(4, s.size());
-        assertEquals(new Overview.Service("Main API (account, sync control, AI, library, telemetry)", Overview.Mark.OK, "",
+        assertEquals(new Overview.Service("Main API (account, sync control, AI, library, telemetry)", Overview.Note.SENT,
             List.of("eur.boox.com", "en-lon.boox.com")), s.get(0));
         // en-data.boox.com and data.boox.com are accepted (handwriting), not replaced
         assertFalse(s.get(0).replaces().contains("data.boox.com"));
         assertFalse(s.get(0).replaces().contains("en-data.boox.com"));
-        assertEquals(new Overview.Service("Content host, Send2Boox", Overview.Mark.PROBLEM, "missing", List.of("send2boox.com")), s.get(1));
-        assertEquals(new Overview.Service("Template Hub", Overview.Mark.INFO, "absent (older firmware)", List.of()), s.get(2));
-        assertEquals(new Overview.Service("Server discovery", Overview.Mark.OK, "", List.of("index1.boox.com")), s.get(3));
-        // the failing field is still a problem by name
-        assertEquals(List.of("onyxSend2BooxHostBaseUrl missing"), o.problems());
+        assertEquals(new Overview.Service("Content host, Send2Boox", Overview.Note.NOT_SENT, List.of("send2boox.com")), s.get(1));
+        assertEquals(new Overview.Service("Template Hub", Overview.Note.NOT_IN_FIRMWARE, List.of()), s.get(2));
+        assertEquals(new Overview.Service("Server discovery", Overview.Note.SENT, List.of("index1.boox.com")), s.get(3));
+        // the failing field is a problem named by its service, never by the field or a URL
+        assertEquals(List.of("Content host, Send2Boox: not sent to libreboox"), o.problems());
         assertEquals(List.of(new Overview.Accepted("Handwriting.", List.of("data.boox.com", "en-data.boox.com")),
             new Overview.Accepted("Sets the clock.", List.of("ntp1.boox.com"))), o.accepted());
+    }
+
+    /** Several failing fields of one service: one problem line; an unreadable cluster entry says so. */
+    @Test public void clusterProblemsNamedByService() throws Exception {
+        JSONObject r = new JSONObject().put("rows", new JSONArray()
+                .put(row("replication", "Sync (notes, reader data, messages)",
+                    field("fail", "onyxCouchbaseWSSHost", "wss://cb.boox.com/neocloud", "problem"),
+                    field("fail", "onyxMessageReplicator", "missing", "problem")))
+                .put(row("main", "Main API", field("info", "onyxHostBaseUrl", "unreadable", "info"))));
+        Overview o = Overview.from(r, FilterState.Kind.ON, 5);
+        assertEquals(List.of("Sync (notes, reader data, messages): not sent to libreboox"), o.problems());
+        assertEquals(Overview.Note.NOT_SENT, o.services().get(0).note());
+        assertEquals(Overview.Note.UNREADABLE, o.services().get(1).note());
+        for (String p : o.problems()) assertFalse(p, p.contains("wss://") || p.contains("onyx"));
+    }
+
+    /** The owner's own entries stay in Your entries, even when libreboox's address answers them. */
+    @Test public void ownEntriesNeverAService() throws Exception {
+        JSONObject r = new JSONObject().put("rows", new JSONArray()
+            .put(row("custom", "Your entries",
+                line("ok", "ads.example.com", "DNS → libreboox", "libreboox").put("via", "your entry"),
+                line("ok", "b.example.com", "DNS → 0.0.0.0", "custom").put("via", "your entry"))));
+        Overview o = Overview.from(r, FilterState.Kind.ON, 5);
+        assertTrue(o.services().isEmpty());
+        assertEquals(List.of("ads.example.com", "b.example.com"), hosts(o.sections().get(Overview.Group.CUSTOM)));
     }
 
     /** An older libreboox sends no why: the row's label heads its hosts, never its developer notes. */

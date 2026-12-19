@@ -250,10 +250,12 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (group == Overview.Group.LIBREBOOX) {
             // Each service, and under it, smaller and indented, the BOOX hosts it replaces.
             for (Overview.Service s : o.services()) {
-                String head = switch (s.mark()) {
-                    case OK -> getString(R.string.service_ok, s.label());
-                    case PROBLEM -> getString(R.string.service_problem, s.label(), s.note());
-                    case INFO -> getString(R.string.service_info, s.label(), s.note());
+                String head = switch (s.note()) {
+                    case SENT -> getString(R.string.service_ok, s.label());
+                    case NOT_IN_FIRMWARE -> getString(R.string.service_not_in_firmware, s.label());
+                    case UNKNOWN -> getString(R.string.service_unknown, s.label());
+                    case UNREADABLE -> getString(R.string.service_unreadable, s.label());
+                    case NOT_SENT -> getString(R.string.problem_line, getString(R.string.service_not_sent, s.label()));
                 };
                 String below = s.replaces().isEmpty() ? "" : getString(R.string.replaces_line, Overview.joined(s.replaces()));
                 pair(head, below);
@@ -299,7 +301,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             button(R.string.check_now, coordinator::checkConnections);
             return;
         }
-        Overview o = Overview.from(response, kind, coordinator.probeAt, this::filterProblem);
+        Overview o = Overview.from(response, kind, coordinator.probeAt, this::filterProblem, label -> getString(R.string.service_not_sent, label));
         TextView verdict = new TextView(this); verdict.setText(o.allGood() ? R.string.verdict_ok : R.string.verdict_problems);
         Epaper.text(verdict, 22, true); verdict.setPadding(0, dp(24), 0, dp(4)); content.addView(verdict);
         String when = android.text.format.DateUtils.formatDateTime(this, o.checkedAt(), android.text.format.DateUtils.isToday(o.checkedAt())

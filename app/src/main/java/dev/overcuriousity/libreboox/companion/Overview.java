@@ -24,11 +24,14 @@ final class Overview {
     /** A host and what was measured (Blocked, Your entries). */
     record Entry(String host, String result) {}
 
-    /** How a service's cluster entry stands, least to most severe: pointing at libreboox, unknown (shown as it is), a problem. */
-    enum Mark { OK, INFO, PROBLEM }
+    /**
+     * How a service's cluster entry stands, least to most severe: sent to libreboox (✓), not in this
+     * firmware or not checked (–), could not be read on the tablet or not sent to libreboox (⚠).
+     */
+    enum Note { SENT, NOT_IN_FIRMWARE, UNKNOWN, UNREADABLE, NOT_SENT }
 
-    /** A service sent to libreboox: its label, its cluster entry's state ({@code note}: the result when not OK), the hosts it replaces. */
-    record Service(String label, Mark mark, String note, List<String> replaces) {}
+    /** A service sent to libreboox: its label, how its cluster entry stands, the hosts it replaces. */
+    record Service(String label, Note note, List<String> replaces) {}
 
     /** One reason a host is accepted, and the hosts it applies to. */
     record Accepted(String why, List<String> hosts) {}
@@ -63,12 +66,19 @@ final class Overview {
         };
     }
 
+    /** The English problem line for a service whose cluster entry does not point at libreboox. */
+    static String notSent(String service) { return service + ": not sent to libreboox"; }
+
     static Overview from(JSONObject response, FilterState.Kind kind, long checkedAt) {
-        return from(response, kind, checkedAt, Overview::filterProblem);
+        return from(response, kind, checkedAt, Overview::filterProblem, Overview::notSent);
     }
 
-    /** {@code filterText} gives the (localised) problem line for a kind, or null. */
-    static Overview from(JSONObject response, FilterState.Kind kind, long checkedAt, Function<FilterState.Kind, String> filterText) {
+    /**
+     * {@code filterText} gives the (localised) problem line for a kind, or null; {@code notSentText}
+     * the line for a service whose cluster entry does not point at libreboox.
+     */
+    static Overview from(JSONObject response, FilterState.Kind kind, long checkedAt, Function<FilterState.Kind, String> filterText,
+                         Function<String, String> notSentText) {
         List<String> problems = new ArrayList<>();
         String own = filterText.apply(kind);
         if (own != null) problems.add(own);
@@ -81,25 +91,31 @@ final class Overview {
             JSONObject row = rows.optJSONObject(i);
             JSONArray lines = row == null ? null : row.optJSONArray("lines");
             boolean cluster = false;
-            Mark mark = Mark.OK;
-            String note = "";
+            Note note = Note.SENT;
             List<String> replaces = new ArrayList<>();
             for (int j = 0; lines != null && j < lines.length(); j++) {
                 JSONObject l = lines.optJSONObject(j);
                 if (l == null) continue;
                 String item = l.optString("item"), result = l.optString("result");
                 Group group = group(l);
-                if ("cluster entry".equals(l.optString("via"))) {
-                    // The row's cluster fields decide its mark: the worst one, with its result.
+                String via = l.optString("via");
+                if ("cluster entry".equals(via)) {
+                    // The row's cluster fields decide how the service stands: the worst one. A failing
+                    // field is named by its service, once, never by the field or its value.
                     cluster = true;
-                    Mark m = group == Group.PROBLEM ? Mark.PROBLEM : group == Group.LIBREBOOX ? Mark.OK : Mark.INFO;
-                    if (m.compareTo(mark) > 0) { mark = m; note = result; }
-                } else if (group == Group.LIBREBOOX) replaces.add(item);
-                if (group == Group.PROBLEM) problems.add(problem(item, result));
+                    Note n = note(group, result);
+                    if (n == Note.NOT_SENT && note != Note.NOT_SENT) problems.add(notSentText.apply(label(row)));
+                    if (n.compareTo(note) > 0) note = n;
+                    continue;
+                }
+                // The owner's own entries stay theirs, even when libreboox's address answers them.
+                if ("your entry".equals(via) && group == Group.LIBREBOOX) group = Group.CUSTOM;
+                if (group == Group.LIBREBOOX) replaces.add(item);
+                else if (group == Group.PROBLEM) problems.add(problem(item, result));
                 else if (group == Group.NOT_FILTERED) accepted.computeIfAbsent(why(l, row), k -> new ArrayList<>()).add(item);
                 else if (sections.containsKey(group)) sections.get(group).add(new Entry(item, result));
             }
-            if (cluster || !replaces.isEmpty()) services.add(new Service(label(row), mark, note, replaces));
+            if (cluster || !replaces.isEmpty()) services.add(new Service(label(row), note, replaces));
         }
         JSONArray unmeasured = response == null ? null : response.optJSONArray("notMeasured");
         for (int i = 0; unmeasured != null && i < unmeasured.length(); i++) {
@@ -110,6 +126,15 @@ final class Overview {
         for (Map.Entry<String, List<String>> e : accepted.entrySet()) reasons.add(new Accepted(e.getKey(), List.copyOf(e.getValue())));
         boolean serverProblems = response != null && "problems".equals(response.optString("verdict"));
         return new Overview(checkedAt, serverProblems, problems, sections, services, reasons);
+    }
+
+    /** How one cluster field stands, from libreboox's group and result. */
+    private static Note note(Group group, String result) {
+        if (group == Group.PROBLEM) return Note.NOT_SENT;
+        if (group == Group.LIBREBOOX) return Note.SENT;
+        if (result.equals("unreadable")) return Note.UNREADABLE;
+        if (result.startsWith("absent")) return Note.NOT_IN_FIRMWARE;
+        return Note.UNKNOWN;
     }
 
     /** A row's name for the owner: its label (an id only if a server sent none). */

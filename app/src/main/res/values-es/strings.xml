@@ -175,8 +175,10 @@
     <string name="page_next">Siguientes 20</string>
     <string name="not_measurable_why">Direcciones fijas que un filtro de nombres no puede bloquear. Las versiones normales no parecen usarlas.</string>
     <string name="service_ok">✓ %1$s</string>
-    <string name="service_problem">⚠ %1$s: no se envía a libreboox (%2$s)</string>
-    <string name="service_info">– %1$s: %2$s</string>
+    <string name="service_not_sent">%1$s: no se envía a libreboox</string>
+    <string name="service_not_in_firmware">– %1$s: no está en este firmware</string>
+    <string name="service_unknown">– %1$s: no comprobado</string>
+    <string name="service_unreadable">⚠ %1$s: no se pudo leer en la tableta</string>
     <string name="replaces_line">Sustituye a: %1$s</string>
     <string name="problems_unnamed">libreboox encontró un problema pero no nombra ningún host. Mira su página Tablet.</string>
     <string name="filter_status_off">Filtro BOOX: desactivado</string>
