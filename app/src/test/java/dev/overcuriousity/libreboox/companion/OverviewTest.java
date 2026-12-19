@@ -84,6 +84,28 @@ public class OverviewTest {
         assertEquals("not measurable by DNS", nf.get(0).result());
     }
 
+    @Test public void everyNotFilteredHostSaysWhy() throws Exception {
+        JSONObject withWhy = line("info", "data.boox.com", "open (1.2.3.4)", "not_filtered").put("why", "Covered by the cluster entry.");
+        JSONObject sameRow = line("info", "eur.boox.com", "open (1.2.3.5)", "not_filtered").put("why", "Covered by the cluster entry.");
+        JSONObject blocked = line("ok", "a.boox.com", "DNS → 0.0.0.0", "blocked");
+        JSONObject older = line("info", "ntp1.boox.com", "open (1.2.3.6)", "not_filtered");
+        JSONObject r = new JSONObject().put("rows", new JSONArray()
+                .put(new JSONObject().put("id", "main").put("how", "Main how.").put("lines", new JSONArray().put(withWhy).put(sameRow).put(blocked)))
+                .put(new JSONObject().put("id", "ntp").put("how", "Accepted: the launcher writes it.").put("lines", new JSONArray().put(older))))
+            .put("notMeasured", new JSONArray().put("59.41.197.202"));
+        Overview o = Overview.from(r, FilterState.Kind.ON, 5);
+        List<Overview.Entry> nf = o.sections().get(Overview.Group.NOT_FILTERED);
+        assertEquals(List.of("data.boox.com", "eur.boox.com", "ntp1.boox.com", "59.41.197.202"), hosts(nf));
+        // each host carries its own reason, even when hosts share a row
+        assertEquals("Covered by the cluster entry.", nf.get(0).why());
+        assertEquals("Covered by the cluster entry.", nf.get(1).why());
+        // an older libreboox sends no why: the row's how stands in
+        assertEquals("Accepted: the launcher writes it.", nf.get(2).why());
+        // the built-in addresses get the companion's own reason
+        assertEquals(Overview.NOT_MEASURABLE_WHY, nf.get(3).why());
+        assertEquals("", o.sections().get(Overview.Group.BLOCKED).get(0).why());
+    }
+
     private static JSONObject oldLine(String state, String item, String via, String result) throws Exception {
         // An older libreboox (before `group`): state, item, via, expected, result, text.
         return new JSONObject().put("state", state).put("item", item).put("via", via).put("expected", "—")

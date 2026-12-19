@@ -17,9 +17,14 @@ import org.json.JSONObject;
 final class Overview {
     enum Group { PROBLEM, BLOCKED, LIBREBOOX, CUSTOM, NOT_FILTERED, INFO }
 
-    record Entry(String host, String result) {}
+    /** A host and what was measured; {@code why} is why it is not blocked (Not filtered only, else empty). */
+    record Entry(String host, String result, String why) {
+        Entry(String host, String result) { this(host, result, ""); }
+    }
 
     static final String NOT_MEASURABLE = "not measurable by DNS";
+    /** The reason for the addresses built into the apps; the page shows it localised. */
+    static final String NOT_MEASURABLE_WHY = "Built into the apps as a bare address, not a name: a DNS filter cannot block it. Not used by release builds as far as known.";
 
     private final long checkedAt;
     private final boolean serverSaysProblems;
@@ -64,16 +69,23 @@ final class Overview {
                 String item = l.optString("item"), result = l.optString("result");
                 Group group = group(l);
                 if (group == Group.PROBLEM) problems.add(problem(item, result));
+                else if (group == Group.NOT_FILTERED) sections.get(group).add(new Entry(item, result, why(l, row)));
                 else if (sections.containsKey(group)) sections.get(group).add(new Entry(item, result));
             }
         }
         JSONArray unmeasured = response == null ? null : response.optJSONArray("notMeasured");
         for (int i = 0; unmeasured != null && i < unmeasured.length(); i++) {
             String ip = unmeasured.optString(i, "");
-            if (!ip.isEmpty()) sections.get(Group.NOT_FILTERED).add(new Entry(ip, NOT_MEASURABLE));
+            if (!ip.isEmpty()) sections.get(Group.NOT_FILTERED).add(new Entry(ip, NOT_MEASURABLE, NOT_MEASURABLE_WHY));
         }
         boolean serverProblems = response != null && "problems".equals(response.optString("verdict"));
         return new Overview(checkedAt, serverProblems, problems, sections);
+    }
+
+    /** Why a not-filtered host is not blocked: the line's own reason, or (older libreboox) its row's description. */
+    private static String why(JSONObject line, JSONObject row) {
+        String why = line.optString("why", "").trim();
+        return why.isEmpty() ? row.optString("how", "").trim() : why;
     }
 
     private static Group group(JSONObject line) {

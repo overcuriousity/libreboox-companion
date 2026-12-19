@@ -5,6 +5,11 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-19
+
+### Added
+- Check connections, **Not filtered (accepted)**: every host shows, directly under it in smaller text, why it is not blocked (the reason comes from libreboox; an older libreboox shows the row's description instead). The two addresses built into the apps say that a DNS filter cannot block them.
+
 ## [0.5.1] - 2026-12-19
 
 ### Fixed

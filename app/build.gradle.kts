@@ -6,7 +6,7 @@ android {
  namespace = "dev.overcuriousity.libreboox.companion"
  compileSdk = 35
  testBuildType = "release"
- defaultConfig { applicationId = "dev.overcuriousity.libreboox.companion"; minSdk = 30; targetSdk = 35; versionCode = 7; versionName = "0.5.1"; testInstrumentationRunner = "dev.overcuriousity.libreboox.companion.NativeReadCompatibilityTest" }
+ defaultConfig { applicationId = "dev.overcuriousity.libreboox.companion"; minSdk = 30; targetSdk = 35; versionCode = 8; versionName = "0.5.2"; testInstrumentationRunner = "dev.overcuriousity.libreboox.companion.NativeReadCompatibilityTest" }
  // Per-app language (Android Settings → App languages) lists every values-<locale> folder.
  androidResources { generateLocaleConfig = true }
  // New user-facing text belongs in strings.xml, and every language must cover every string.

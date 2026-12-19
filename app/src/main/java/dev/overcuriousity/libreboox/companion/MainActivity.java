@@ -250,16 +250,30 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (entries.isEmpty()) { text(R.string.section_empty); return; }
         sectionPage = Math.max(0, Math.min(sectionPage, Overview.lastPage(entries.size(), PAGE)));
         int to = Math.min(entries.size(), sectionPage * PAGE + PAGE);
-        StringBuilder body = new StringBuilder();
-        for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
-            if (body.length() > 0) body.append('\n');
-            String result = Overview.NOT_MEASURABLE.equals(e.result()) ? getString(R.string.not_measurable) : e.result();
-            body.append(getString(R.string.entry_line, e.host(), result));
+        if (group == Overview.Group.NOT_FILTERED) {
+            // Each host, and directly under it, smaller and indented, why it is not blocked.
+            for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
+                TextView host = new TextView(this); host.setText(getString(R.string.entry_line, e.host(), result(e)));
+                Epaper.text(host, 17, false); host.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); host.setPadding(0, dp(12), 0, 0); content.addView(host);
+                if (e.why().isEmpty()) continue;
+                String why = Overview.NOT_MEASURABLE_WHY.equals(e.why()) ? getString(R.string.not_measurable_why) : e.why();
+                TextView reason = new TextView(this); reason.setText(getString(R.string.why_line, why));
+                Epaper.text(reason, 15, false); reason.setPadding(dp(16), dp(2), 0, dp(4)); content.addView(reason);
+            }
+        } else {
+            StringBuilder body = new StringBuilder();
+            for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
+                if (body.length() > 0) body.append('\n');
+                body.append(getString(R.string.entry_line, e.host(), result(e)));
+            }
+            TextView list = new TextView(this); list.setText(body); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
         }
-        TextView list = new TextView(this); list.setText(body); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
         if (sectionPage > 0) button(R.string.page_previous, () -> { sectionPage--; rendered = ""; changed(); });
         if (to < entries.size()) button(R.string.page_next, () -> { sectionPage++; rendered = ""; changed(); });
+    }
+    private String result(Overview.Entry e) {
+        return Overview.NOT_MEASURABLE.equals(e.result()) ? getString(R.string.not_measurable) : e.result();
     }
     /** Overview C: the BOOX filter panel, libreboox's verdict on the last measurement, problems by name, folded lists. */
     private void connections() {
