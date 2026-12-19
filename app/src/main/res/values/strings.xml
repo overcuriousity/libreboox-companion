@@ -173,9 +173,11 @@
     <string name="entry_line">%1$s → %2$s</string>
     <string name="page_previous">Previous 20</string>
     <string name="page_next">Next 20</string>
-    <string name="not_measurable">not measurable by DNS</string>
-    <string name="not_measurable_why">Built into the apps as a bare address, not a name: a DNS filter cannot block it. Not used by release builds as far as known.</string>
-    <string name="why_line">Why not blocked: %1$s</string>
+    <string name="not_measurable_why">Fixed addresses that a name filter can\'t block. Normal builds don\'t seem to use them.</string>
+    <string name="service_ok">✓ %1$s</string>
+    <string name="service_problem">⚠ %1$s: not sent to libreboox (%2$s)</string>
+    <string name="service_info">– %1$s: %2$s</string>
+    <string name="replaces_line">Replaces: %1$s</string>
     <string name="problems_unnamed">libreboox found a problem but named no host. See its Tablet page.</string>
     <string name="filter_status_off">BOOX filter: off</string>
     <string name="filter_status_starting">BOOX filter: starting…</string>

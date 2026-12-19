@@ -68,42 +68,100 @@ public class OverviewTest {
             line("ok", "ads.example.com", "DNS → 0.0.0.0", "custom"),
             line("info", "data.boox.com", "open (1.2.3.4)", "not_filtered"),
             line("info", "private_dns_mode", "off", "info")), FilterState.Kind.ON, 5);
-        assertEquals(List.of(Overview.Group.BLOCKED, Overview.Group.LIBREBOOX, Overview.Group.CUSTOM, Overview.Group.NOT_FILTERED),
-            new ArrayList<>(o.sections().keySet()));
+        assertEquals(List.of(Overview.Group.BLOCKED, Overview.Group.CUSTOM), new ArrayList<>(o.sections().keySet()));
         assertEquals(List.of("a.boox.com", "b.boox.com"), hosts(o.sections().get(Overview.Group.BLOCKED)));
         assertEquals("DNS → 0.0.0.0", o.sections().get(Overview.Group.BLOCKED).get(0).result());
-        assertEquals(1, o.sections().get(Overview.Group.LIBREBOOX).size());
+        assertEquals(1, o.services().size());
         assertEquals(1, o.sections().get(Overview.Group.CUSTOM).size());
-        assertEquals(1 + 2, o.sections().get(Overview.Group.NOT_FILTERED).size());
+        assertEquals(2, o.count(Overview.Group.BLOCKED));
+        assertEquals(1, o.count(Overview.Group.LIBREBOOX));
+        assertEquals(1, o.count(Overview.Group.CUSTOM));
+        // hosts, not reasons: data.boox.com and the two built-in addresses
+        assertEquals(1 + 2, o.count(Overview.Group.NOT_FILTERED));
     }
 
     @Test public void notMeasuredIpsInNotFiltered() throws Exception {
         Overview o = Overview.from(response("ok"), FilterState.Kind.ON, 5);
-        List<Overview.Entry> nf = o.sections().get(Overview.Group.NOT_FILTERED);
-        assertEquals(List.of("59.41.197.202", "119.23.143.188"), hosts(nf));
-        assertEquals("not measurable by DNS", nf.get(0).result());
+        assertEquals(List.of(new Overview.Accepted(Overview.NOT_MEASURABLE_WHY, List.of("59.41.197.202", "119.23.143.188"))), o.accepted());
     }
 
-    @Test public void everyNotFilteredHostSaysWhy() throws Exception {
-        JSONObject withWhy = line("info", "data.boox.com", "open (1.2.3.4)", "not_filtered").put("why", "Covered by the cluster entry.");
-        JSONObject sameRow = line("info", "eur.boox.com", "open (1.2.3.5)", "not_filtered").put("why", "Covered by the cluster entry.");
-        JSONObject blocked = line("ok", "a.boox.com", "DNS → 0.0.0.0", "blocked");
-        JSONObject older = line("info", "ntp1.boox.com", "open (1.2.3.6)", "not_filtered");
+    private static JSONObject row(String id, String label, JSONObject... lines) throws Exception {
+        return new JSONObject().put("id", id).put("label", label).put("how", id + ": developer notes, never shown")
+            .put("lines", new JSONArray(Arrays.asList(lines)));
+    }
+
+    private static JSONObject host(String item, String result, String group, String why) throws Exception {
+        JSONObject l = line("info", item, result, group).put("via", "not listed");
+        if (why != null) l.put("why", why);
+        return l;
+    }
+
+    private static JSONObject field(String state, String item, String result, String group) throws Exception {
+        return line(state, item, result, group).put("via", "cluster entry");
+    }
+
+    /** Each reason once, with its hosts; the built-in addresses last with the companion's own reason. */
+    @Test public void acceptedGroupedByReason() throws Exception {
         JSONObject r = new JSONObject().put("rows", new JSONArray()
-                .put(new JSONObject().put("id", "main").put("how", "Main how.").put("lines", new JSONArray().put(withWhy).put(sameRow).put(blocked)))
-                .put(new JSONObject().put("id", "ntp").put("how", "Accepted: the launcher writes it.").put("lines", new JSONArray().put(older))))
+                .put(row("main", "Main API",
+                    field("ok", "onyxHostBaseUrl", "libreboox", "libreboox"),
+                    host("data.boox.com", "open (1.2.3.4)", "not_filtered", "Handwriting."),
+                    host("en-data.boox.com", "open (1.2.3.5)", "not_filtered", "Handwriting."),
+                    host("eur.boox.com", "open (1.2.3.6)", "libreboox", null)))
+                .put(row("ntp", "Time server",
+                    host("ntp1.boox.com", "open (1.2.3.7)", "not_filtered", "Sets the clock."),
+                    host("ntp2.boox.com", "no DNS answer", "not_filtered", "Sets the clock.")))
+                .put(row("discovery", "Server discovery", line("ok", "index1.boox.com", "DNS → 0.0.0.0", "blocked"))))
             .put("notMeasured", new JSONArray().put("59.41.197.202"));
         Overview o = Overview.from(r, FilterState.Kind.ON, 5);
-        List<Overview.Entry> nf = o.sections().get(Overview.Group.NOT_FILTERED);
-        assertEquals(List.of("data.boox.com", "eur.boox.com", "ntp1.boox.com", "59.41.197.202"), hosts(nf));
-        // each host carries its own reason, even when hosts share a row
-        assertEquals("Covered by the cluster entry.", nf.get(0).why());
-        assertEquals("Covered by the cluster entry.", nf.get(1).why());
-        // an older libreboox sends no why: the row's how stands in
-        assertEquals("Accepted: the launcher writes it.", nf.get(2).why());
-        // the built-in addresses get the companion's own reason
-        assertEquals(Overview.NOT_MEASURABLE_WHY, nf.get(3).why());
-        assertEquals("", o.sections().get(Overview.Group.BLOCKED).get(0).why());
+        assertEquals(List.of(
+            new Overview.Accepted("Handwriting.", List.of("data.boox.com", "en-data.boox.com")),
+            new Overview.Accepted("Sets the clock.", List.of("ntp1.boox.com", "ntp2.boox.com")),
+            new Overview.Accepted(Overview.NOT_MEASURABLE_WHY, List.of("59.41.197.202"))), o.accepted());
+        assertEquals(5, o.count(Overview.Group.NOT_FILTERED));
+        assertEquals("data.boox.com · en-data.boox.com", Overview.joined(o.accepted().get(0).hosts()));
+    }
+
+    /** One entry per service, by its label, with the hosts it replaces; no field names, no results. */
+    @Test public void sentToLibrebooxByServiceWithReplaces() throws Exception {
+        JSONObject r = new JSONObject().put("rows", new JSONArray()
+                .put(row("main", "Main API (account, sync control, AI, library, telemetry)",
+                    field("ok", "onyxHostBaseUrl", "libreboox", "libreboox"),
+                    host("data.boox.com", "open (1.2.3.4)", "not_filtered", "Handwriting."),
+                    host("en-data.boox.com", "open (1.2.3.5)", "not_filtered", "Handwriting."),
+                    host("eur.boox.com", "open (1.2.3.6)", "libreboox", null),
+                    host("en-lon.boox.com", "no DNS answer", "libreboox", null)))
+                .put(row("content", "Content host, Send2Boox",
+                    field("ok", "onyxContentHostBaseUrl", "libreboox", "libreboox"),
+                    field("fail", "onyxSend2BooxHostBaseUrl", "missing", "problem"),
+                    host("send2boox.com", "open (1.2.3.8)", "libreboox", null)))
+                .put(row("templates", "Template Hub", field("info", "onyxMaterialHostBaseUrl", "absent (older firmware)", "info")))
+                .put(row("discovery", "Server discovery", host("index1.boox.com", "DNS → libreboox", "libreboox", null)))
+                .put(row("ntp", "Time server", host("ntp1.boox.com", "open (1.2.3.7)", "not_filtered", "Sets the clock."))));
+        Overview o = Overview.from(r, FilterState.Kind.ON, 5);
+        List<Overview.Service> s = o.services();
+        assertEquals(4, s.size());
+        assertEquals(new Overview.Service("Main API (account, sync control, AI, library, telemetry)", Overview.Mark.OK, "",
+            List.of("eur.boox.com", "en-lon.boox.com")), s.get(0));
+        // en-data.boox.com and data.boox.com are accepted (handwriting), not replaced
+        assertFalse(s.get(0).replaces().contains("data.boox.com"));
+        assertFalse(s.get(0).replaces().contains("en-data.boox.com"));
+        assertEquals(new Overview.Service("Content host, Send2Boox", Overview.Mark.PROBLEM, "missing", List.of("send2boox.com")), s.get(1));
+        assertEquals(new Overview.Service("Template Hub", Overview.Mark.INFO, "absent (older firmware)", List.of()), s.get(2));
+        assertEquals(new Overview.Service("Server discovery", Overview.Mark.OK, "", List.of("index1.boox.com")), s.get(3));
+        // the failing field is still a problem by name
+        assertEquals(List.of("onyxSend2BooxHostBaseUrl missing"), o.problems());
+        assertEquals(List.of(new Overview.Accepted("Handwriting.", List.of("data.boox.com", "en-data.boox.com")),
+            new Overview.Accepted("Sets the clock.", List.of("ntp1.boox.com"))), o.accepted());
+    }
+
+    /** An older libreboox sends no why: the row's label heads its hosts, never its developer notes. */
+    @Test public void oldServerAcceptedHeadedByLabel() throws Exception {
+        JSONObject r = new JSONObject().put("rows", new JSONArray()
+            .put(row("ntp", "Time server", host("ntp1.boox.com", "open (1.2.3.7)", "not_filtered", null),
+                host("ntp2.boox.com", "open (1.2.3.8)", "not_filtered", "  "))));
+        Overview o = Overview.from(r, FilterState.Kind.ON, 5);
+        assertEquals(List.of(new Overview.Accepted("Time server", List.of("ntp1.boox.com", "ntp2.boox.com"))), o.accepted());
     }
 
     private static JSONObject oldLine(String state, String item, String via, String result) throws Exception {
@@ -127,9 +185,12 @@ public class OverviewTest {
         assertEquals("index1.boox.com reachable (47.88.4.191)", o.problems().get(0));
         assertFalse(o.allGood());
         assertEquals(List.of("a.boox.com"), hosts(o.sections().get(Overview.Group.BLOCKED)));
-        assertEquals(List.of("b.boox.com", "clusterHost.onyxHostBaseUrl"), hosts(o.sections().get(Overview.Group.LIBREBOOX)));
+        // the cluster field and the host answered by libreboox: one service (the test's single row)
+        assertEquals(1, o.services().size());
+        assertEquals(List.of("b.boox.com"), o.services().get(0).replaces());
         // not listed lines, then the server's notMeasured addresses; unmeasured and settings lines are info (hidden)
-        assertEquals(List.of("c.example.com", "59.41.197.202", "119.23.143.188"), hosts(o.sections().get(Overview.Group.NOT_FILTERED)));
+        assertEquals(List.of("c.example.com"), o.accepted().get(0).hosts());
+        assertEquals(List.of("59.41.197.202", "119.23.143.188"), o.accepted().get(1).hosts());
         assertTrue(o.sections().get(Overview.Group.CUSTOM).isEmpty());
         // no rows and no notMeasured at all: no crash
         assertTrue(Overview.from(new JSONObject(), FilterState.Kind.ON, 5).allGood());

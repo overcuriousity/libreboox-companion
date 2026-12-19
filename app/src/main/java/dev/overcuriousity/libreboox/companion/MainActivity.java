@@ -237,7 +237,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         TextView view = new TextView(this); view.setText(value); Epaper.text(view, 18, false); view.setPadding(0, dp(8), 0, 0); card.addView(view);
     }
     private void sectionButton(Overview o, Overview.Group group, int label) {
-        int count = o.sections().get(group).size();
+        int count = o.count(group);
         boolean open = openSection == group;
         Button b = new Button(this);
         b.setText(getString(open ? R.string.section_open : R.string.section_closed, getString(label), count));
@@ -246,34 +246,47 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         b.setOnClickListener(v -> { openSection = open ? null : group; sectionPage = 0; rendered = ""; changed(); });
         content.addView(b);
         if (!open) return;
+        if (count == 0) { text(R.string.section_empty); return; }
+        if (group == Overview.Group.LIBREBOOX) {
+            // Each service, and under it, smaller and indented, the BOOX hosts it replaces.
+            for (Overview.Service s : o.services()) {
+                String head = switch (s.mark()) {
+                    case OK -> getString(R.string.service_ok, s.label());
+                    case PROBLEM -> getString(R.string.service_problem, s.label(), s.note());
+                    case INFO -> getString(R.string.service_info, s.label(), s.note());
+                };
+                String below = s.replaces().isEmpty() ? "" : getString(R.string.replaces_line, Overview.joined(s.replaces()));
+                pair(head, below);
+            }
+            return;
+        }
+        if (group == Overview.Group.NOT_FILTERED) {
+            // Each reason once, and under it, smaller and indented, the hosts it applies to.
+            for (Overview.Accepted a : o.accepted()) {
+                pair(Overview.NOT_MEASURABLE_WHY.equals(a.why()) ? getString(R.string.not_measurable_why) : a.why(), Overview.joined(a.hosts()));
+            }
+            return;
+        }
         java.util.List<Overview.Entry> entries = o.sections().get(group);
-        if (entries.isEmpty()) { text(R.string.section_empty); return; }
         sectionPage = Math.max(0, Math.min(sectionPage, Overview.lastPage(entries.size(), PAGE)));
         int to = Math.min(entries.size(), sectionPage * PAGE + PAGE);
-        if (group == Overview.Group.NOT_FILTERED) {
-            // Each host, and directly under it, smaller and indented, why it is not blocked.
-            for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
-                TextView host = new TextView(this); host.setText(getString(R.string.entry_line, e.host(), result(e)));
-                Epaper.text(host, 17, false); host.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); host.setPadding(0, dp(12), 0, 0); content.addView(host);
-                if (e.why().isEmpty()) continue;
-                String why = Overview.NOT_MEASURABLE_WHY.equals(e.why()) ? getString(R.string.not_measurable_why) : e.why();
-                TextView reason = new TextView(this); reason.setText(getString(R.string.why_line, why));
-                Epaper.text(reason, 15, false); reason.setPadding(dp(16), dp(2), 0, dp(4)); content.addView(reason);
-            }
-        } else {
-            StringBuilder body = new StringBuilder();
-            for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
-                if (body.length() > 0) body.append('\n');
-                body.append(getString(R.string.entry_line, e.host(), result(e)));
-            }
-            TextView list = new TextView(this); list.setText(body); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
+        StringBuilder body = new StringBuilder();
+        for (Overview.Entry e : Overview.page(entries, sectionPage, PAGE)) {
+            if (body.length() > 0) body.append('\n');
+            body.append(getString(R.string.entry_line, e.host(), e.result()));
         }
+        TextView list = new TextView(this); list.setText(body); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
         if (sectionPage > 0) button(R.string.page_previous, () -> { sectionPage--; rendered = ""; changed(); });
         if (to < entries.size()) button(R.string.page_next, () -> { sectionPage++; rendered = ""; changed(); });
     }
-    private String result(Overview.Entry e) {
-        return Overview.NOT_MEASURABLE.equals(e.result()) ? getString(R.string.not_measurable) : e.result();
+    /** A line, and under it, smaller and indented, its details (none when empty). */
+    private void pair(String head, String below) {
+        TextView top = new TextView(this); top.setText(head);
+        Epaper.text(top, 17, true); top.setPadding(0, dp(12), 0, 0); content.addView(top);
+        if (below.isEmpty()) return;
+        TextView sub = new TextView(this); sub.setText(below);
+        Epaper.text(sub, 15, false); sub.setPadding(dp(16), dp(2), 0, dp(4)); content.addView(sub);
     }
     /** Overview C: the BOOX filter panel, libreboox's verdict on the last measurement, problems by name, folded lists. */
     private void connections() {

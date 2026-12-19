@@ -13,29 +13,44 @@ import org.json.JSONObject;
  * What the Check connections page shows, made from libreboox's probe answer and the filter's state:
  * the problems by name and the folded sections. libreboox judges; the companion's only own judgement
  * is "the BOOX filter is not running". Pure Java.
+ *
+ * <p>Blocked and Your entries list hosts. Sent to libreboox lists services (a row's label) with the
+ * hosts they replace; Not filtered (accepted) lists each reason once with its hosts. Neither shows
+ * cluster field names, addresses or measurements.
  */
 final class Overview {
     enum Group { PROBLEM, BLOCKED, LIBREBOOX, CUSTOM, NOT_FILTERED, INFO }
 
-    /** A host and what was measured; {@code why} is why it is not blocked (Not filtered only, else empty). */
-    record Entry(String host, String result, String why) {
-        Entry(String host, String result) { this(host, result, ""); }
-    }
+    /** A host and what was measured (Blocked, Your entries). */
+    record Entry(String host, String result) {}
 
-    static final String NOT_MEASURABLE = "not measurable by DNS";
+    /** How a service's cluster entry stands, least to most severe: pointing at libreboox, unknown (shown as it is), a problem. */
+    enum Mark { OK, INFO, PROBLEM }
+
+    /** A service sent to libreboox: its label, its cluster entry's state ({@code note}: the result when not OK), the hosts it replaces. */
+    record Service(String label, Mark mark, String note, List<String> replaces) {}
+
+    /** One reason a host is accepted, and the hosts it applies to. */
+    record Accepted(String why, List<String> hosts) {}
+
     /** The reason for the addresses built into the apps; the page shows it localised. */
-    static final String NOT_MEASURABLE_WHY = "Built into the apps as a bare address, not a name: a DNS filter cannot block it. Not used by release builds as far as known.";
+    static final String NOT_MEASURABLE_WHY = "Fixed addresses that a name filter can't block. Normal builds don't seem to use them.";
 
     private final long checkedAt;
     private final boolean serverSaysProblems;
     private final List<String> problems;
     private final Map<Group, List<Entry>> sections;
+    private final List<Service> services;
+    private final List<Accepted> accepted;
 
-    private Overview(long checkedAt, boolean serverSaysProblems, List<String> problems, Map<Group, List<Entry>> sections) {
+    private Overview(long checkedAt, boolean serverSaysProblems, List<String> problems, Map<Group, List<Entry>> sections,
+                     List<Service> services, List<Accepted> accepted) {
         this.checkedAt = checkedAt;
         this.serverSaysProblems = serverSaysProblems;
         this.problems = Collections.unmodifiableList(problems);
         this.sections = Collections.unmodifiableMap(sections);
+        this.services = Collections.unmodifiableList(services);
+        this.accepted = Collections.unmodifiableList(accepted);
     }
 
     /** The English problem line for a filter that is not running; null when nothing is wrong. */
@@ -58,35 +73,59 @@ final class Overview {
         String own = filterText.apply(kind);
         if (own != null) problems.add(own);
         Map<Group, List<Entry>> sections = new LinkedHashMap<>();
-        for (Group g : new Group[] {Group.BLOCKED, Group.LIBREBOOX, Group.CUSTOM, Group.NOT_FILTERED}) sections.put(g, new ArrayList<>());
+        for (Group g : new Group[] {Group.BLOCKED, Group.CUSTOM}) sections.put(g, new ArrayList<>());
+        List<Service> services = new ArrayList<>();
+        Map<String, List<String>> accepted = new LinkedHashMap<>();
         JSONArray rows = response == null ? null : response.optJSONArray("rows");
         for (int i = 0; rows != null && i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i);
             JSONArray lines = row == null ? null : row.optJSONArray("lines");
+            boolean cluster = false;
+            Mark mark = Mark.OK;
+            String note = "";
+            List<String> replaces = new ArrayList<>();
             for (int j = 0; lines != null && j < lines.length(); j++) {
                 JSONObject l = lines.optJSONObject(j);
                 if (l == null) continue;
                 String item = l.optString("item"), result = l.optString("result");
                 Group group = group(l);
+                if ("cluster entry".equals(l.optString("via"))) {
+                    // The row's cluster fields decide its mark: the worst one, with its result.
+                    cluster = true;
+                    Mark m = group == Group.PROBLEM ? Mark.PROBLEM : group == Group.LIBREBOOX ? Mark.OK : Mark.INFO;
+                    if (m.compareTo(mark) > 0) { mark = m; note = result; }
+                } else if (group == Group.LIBREBOOX) replaces.add(item);
                 if (group == Group.PROBLEM) problems.add(problem(item, result));
-                else if (group == Group.NOT_FILTERED) sections.get(group).add(new Entry(item, result, why(l, row)));
+                else if (group == Group.NOT_FILTERED) accepted.computeIfAbsent(why(l, row), k -> new ArrayList<>()).add(item);
                 else if (sections.containsKey(group)) sections.get(group).add(new Entry(item, result));
             }
+            if (cluster || !replaces.isEmpty()) services.add(new Service(label(row), mark, note, replaces));
         }
         JSONArray unmeasured = response == null ? null : response.optJSONArray("notMeasured");
         for (int i = 0; unmeasured != null && i < unmeasured.length(); i++) {
             String ip = unmeasured.optString(i, "");
-            if (!ip.isEmpty()) sections.get(Group.NOT_FILTERED).add(new Entry(ip, NOT_MEASURABLE, NOT_MEASURABLE_WHY));
+            if (!ip.isEmpty()) accepted.computeIfAbsent(NOT_MEASURABLE_WHY, k -> new ArrayList<>()).add(ip);
         }
+        List<Accepted> reasons = new ArrayList<>();
+        for (Map.Entry<String, List<String>> e : accepted.entrySet()) reasons.add(new Accepted(e.getKey(), List.copyOf(e.getValue())));
         boolean serverProblems = response != null && "problems".equals(response.optString("verdict"));
-        return new Overview(checkedAt, serverProblems, problems, sections);
+        return new Overview(checkedAt, serverProblems, problems, sections, services, reasons);
     }
 
-    /** Why a not-filtered host is not blocked: the line's own reason, or (older libreboox) its row's description. */
+    /** A row's name for the owner: its label (an id only if a server sent none). */
+    private static String label(JSONObject row) {
+        String label = row == null ? "" : row.optString("label", "").trim();
+        return label.isEmpty() && row != null ? row.optString("id", "") : label;
+    }
+
+    /** Why an accepted host is not blocked: the line's own reason, or (older libreboox, no reason) its row's label. */
     private static String why(JSONObject line, JSONObject row) {
         String why = line.optString("why", "").trim();
-        return why.isEmpty() ? row.optString("how", "").trim() : why;
+        return why.isEmpty() ? label(row) : why;
     }
+
+    /** Hosts as one line: "a.boox.com · b.boox.com". */
+    static String joined(List<String> hosts) { return String.join(" · ", hosts); }
 
     private static Group group(JSONObject line) {
         String g = line.optString("group", "");
@@ -131,6 +170,18 @@ final class Overview {
 
     boolean allGood() { return problems.isEmpty() && !serverSaysProblems; }
     List<String> problems() { return problems; }
+    /** Blocked and Your entries. */
     Map<Group, List<Entry>> sections() { return sections; }
+    List<Service> services() { return services; }
+    List<Accepted> accepted() { return accepted; }
+
+    /** What a section's button counts: hosts, services for Sent to libreboox. */
+    int count(Group group) {
+        return switch (group) {
+            case LIBREBOOX -> services.size();
+            case NOT_FILTERED -> accepted.stream().mapToInt(a -> a.hosts().size()).sum();
+            default -> sections.containsKey(group) ? sections.get(group).size() : 0;
+        };
+    }
     long checkedAt() { return checkedAt; }
 }

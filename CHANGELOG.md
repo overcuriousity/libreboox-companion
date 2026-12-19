@@ -5,6 +5,12 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-19
+
+### Fixed
+- Check connections is easier to read. **Sent to libreboox** lists services by name (for example "Main API (account, sync control, AI, library, telemetry)"), ✓ when the tablet's settings send it to libreboox, ⚠ otherwise, and under each the BOOX hosts it replaces; no setting names. Those hosts are no longer under **Not filtered (accepted)**.
+- **Not filtered (accepted)** shows each reason once, in one short sentence, with its hosts beneath it; no addresses or measurements. The two hosts handwriting recognition calls directly stay here. With an older libreboox, which sends no reasons, the service's name heads its hosts.
+
 ## [0.5.2] - 2026-12-19
 
 ### Added
