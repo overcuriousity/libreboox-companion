@@ -2,17 +2,16 @@ package dev.overcuriousity.libreboox.companion;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.net.VpnService;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Status, Check connections and Unenroll. Native operations live in the process-owned coordinator. */
@@ -62,10 +61,9 @@ public final class MainActivity extends Activity implements Coordinator.Observer
     private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density); }
     private void navigate(String target) {
         page = target; rendered = "";
-        if ("connections".equals(target)) coordinator.loadBlockList();
+        openSection = null; sectionPage = 0;
         changed();
     }
-    private static final int SAVE_BLOCK_LIST = 1;
     private void text(String value) {
         TextView view = new TextView(this); view.setText(value); Epaper.text(view, 19, false); view.setPadding(0, dp(8), 0, dp(8)); content.addView(view);
     }
@@ -94,10 +92,14 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             case SUSPENDED, ATTENTION -> R.string.attention_heading;
         };
         connectionStatus.setText(state.screen == ConnectionState.Screen.SETUP || state.server.isEmpty() ? getString(title) : getString(R.string.heading_server, getString(title), state.server));
-        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.connectionRows) + System.identityHashCode(coordinator.blockHosts) + coordinator.notesCounted + coordinator.notes + coordinator.filterHint;
+        String key = page + state.screen + state.snapshot + coordinator.busy() + coordinator.endpointError + coordinator.statusError + coordinator.usbDebugging + coordinator.serverForgot + coordinator.message + System.identityHashCode(coordinator.probeResponse) + coordinator.filterSize + filterKind() + openSection + sectionPage + coordinator.notesCounted + coordinator.notes + coordinator.filterHint;
+        // The filter reports "on" a moment after the switch: look again until it has settled (no animation).
+        content.removeCallbacks(settle);
+        if (filterKind() == FilterState.Kind.STARTING && "connections".equals(page)) content.postDelayed(settle, 1500);
+        if (resumeAfterConsent && !coordinator.busy()) { resumeAfterConsent = false; coordinator.setFilter(true); }
         if (key.equals(rendered)) return;
         rendered = key; content.removeAllViews();
-        if ("connections".equals(page)) { button(R.string.back_home, () -> navigate("home")); connections(); blockList(); }
+        if ("connections".equals(page)) { button(R.string.back_home, () -> navigate("home")); connections(); }
         else home(state);
     }
     private void home(ConnectionState state) {
@@ -143,75 +145,120 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             if (b != null) { Epaper.text(b, 20, true); b.setAllCaps(false); b.setMinHeight(dp(56)); b.setMinimumHeight(dp(56)); b.setMinWidth(dp(120)); }
         }
     }
-    /** The hosts to block on the tablet, with Copy and Save as file. */
-    private void blockList() {
-        TextView head = new TextView(this); head.setText(R.string.block_list_heading); Epaper.text(head, 24, true); head.setPadding(0, dp(32), 0, dp(4)); content.addView(head);
-        text(R.string.block_list_explanation);
-        java.util.List<String> hosts = coordinator.blockHosts;
-        if (hosts == null) { button(R.string.block_list_load, coordinator::loadBlockList); return; }
-        TextView list = new TextView(this); list.setText(BlockList.text(hosts)); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        list.setTextIsSelectable(true); list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
-        button(R.string.block_list_copy, () -> {
-            ClipboardManager clip = getSystemService(ClipboardManager.class);
-            clip.setPrimaryClip(ClipData.newPlainText(getString(R.string.block_list_heading), BlockList.text(hosts)));
-            coordinator.showMessage(getString(R.string.block_list_copied));
-        });
-        button(R.string.block_list_save, () -> {
-            Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "libreboox-blocklist.txt");
-            startActivityForResult(save, SAVE_BLOCK_LIST);
-        });
-    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        java.util.List<String> hosts = coordinator.blockHosts;
-        if (request != SAVE_BLOCK_LIST || result != RESULT_OK || data == null || data.getData() == null || hosts == null) return;
-        try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
-            if (out == null) throw new java.io.IOException("no stream");
-            out.write(BlockList.text(hosts).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            coordinator.showMessage(getString(R.string.block_list_saved));
-        } catch (Exception e) { coordinator.showMessage(getString(R.string.block_list_save_failed)); }
+        // Resuming after Android's consent: the refresh that onResume starts may still run, so setFilter waits for changed().
+        if (request == REQUEST_VPN && result == RESULT_OK) { resumeAfterConsent = true; rendered = ""; }
     }
-    // libreboox's judgement of the last measurement: one block per row, its lines, and how it is set.
-    private void connections() {
-        text(R.string.connections_explanation);
-        button(R.string.check_connections, coordinator::checkConnections);
-        JSONArray rows = coordinator.connectionRows;
-        if (rows == null) { text(R.string.connections_not_checked); return; }
-        int ok = 0, warn = 0, fail = 0;
-        for (int i = 0; i < rows.length(); i++) {
-            String s = rows.optJSONObject(i) == null ? "" : rows.optJSONObject(i).optString("state");
-            if ("ok".equals(s)) ok++; else if ("warn".equals(s)) warn++; else if ("fail".equals(s)) fail++;
-        }
-        text(getString(R.string.connections_summary, ok, warn, fail));
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject row = rows.optJSONObject(i);
-            if (row == null) continue;
-            TextView head = new TextView(this);
-            head.setText(getString(R.string.connections_row, row.optString("label"), getString(stateText(row.optString("state")))));
-            Epaper.text(head, 20, true); head.setPadding(0, dp(24), 0, dp(4)); content.addView(head);
-            JSONArray lines = row.optJSONArray("lines");
-            StringBuilder body = new StringBuilder();
-            for (int j = 0; lines != null && j < lines.length(); j++) {
-                JSONObject l = lines.optJSONObject(j);
-                if (l == null) continue;
-                if (body.length() > 0) body.append('\n');
-                body.append(getString(R.string.connections_line, getString(stateText(l.optString("state"))), l.optString("text")));
-            }
-            if (body.length() > 0) text(body.toString());
-            String how = row.optString("how");
-            if (!how.isEmpty()) {
-                TextView note = new TextView(this); note.setText(getString(R.string.connections_how, how)); Epaper.text(note, 16, false);
-                note.setPadding(0, 0, 0, dp(8)); content.addView(note);
-            }
-        }
+    private static final int REQUEST_VPN = 2, PAGE = 20;
+    private boolean resumeAfterConsent;
+    private final Runnable settle = this::changed;
+    private Overview.Group openSection;
+    private int sectionPage;
+
+    private FilterState.Kind filterKind() {
+        try { return FilterControl.state(this).kind(); } catch (Exception e) { return FilterState.Kind.OFF; }
     }
-    private static int stateText(String state) {
-        return switch (state) {
-            case "ok" -> R.string.connection_state_ok;
-            case "warn" -> R.string.connection_state_check;
-            case "fail" -> R.string.connection_state_wrong;
-            default -> R.string.connection_state_info;
+    private String filterProblem(FilterState.Kind kind) {
+        return switch (kind) {
+            case OFF -> getString(R.string.filter_problem_off);
+            case NOT_ALLOWED -> getString(R.string.filter_problem_not_allowed);
+            case NO_LIST -> getString(R.string.filter_problem_no_list);
+            case STARTING, ON, PAUSED_OTHER_VPN -> null;
         };
+    }
+    private void resumeFilter() {
+        Intent consent = VpnService.prepare(this);
+        if (consent == null) coordinator.setFilter(true);
+        else startActivityForResult(consent, REQUEST_VPN);
+    }
+    /** The filter card: what the filter is doing now, its switch, and how many hosts it blocks. */
+    private void filterCard(FilterState.Kind kind) {
+        boolean noted = kind == FilterState.Kind.PAUSED_OTHER_VPN || kind == FilterState.Kind.NOT_ALLOWED || kind == FilterState.Kind.NO_LIST;
+        int label = switch (kind) {
+            case OFF -> R.string.filter_state_off;
+            case STARTING -> R.string.filter_state_starting;
+            case ON -> R.string.filter_state_on;
+            case PAUSED_OTHER_VPN -> R.string.filter_label_paused;
+            case NOT_ALLOWED -> R.string.filter_label_not_allowed;
+            case NO_LIST -> R.string.filter_label_no_list;
+        };
+        int note = switch (kind) {
+            case PAUSED_OTHER_VPN -> R.string.filter_state_paused;
+            case NOT_ALLOWED -> R.string.filter_state_not_allowed;
+            default -> R.string.filter_state_no_list;
+        };
+        LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(12); card.setPadding(p, p, p, p); card.setBackground(Epaper.frame(operation));
+        Switch toggle = new Switch(this);
+        // Shows what the filter really is, never what was tapped: the listener goes on after the state is set.
+        toggle.setChecked(kind != FilterState.Kind.OFF);
+        toggle.setText(label);
+        Epaper.text(toggle, 22, true);
+        toggle.setEnabled(!coordinator.busy());
+        toggle.setOnCheckedChangeListener((v, checked) -> {
+            if (coordinator.busy()) { rendered = ""; changed(); return; }
+            coordinator.setFilter(checked);
+            rendered = ""; changed(); // until the operation ends the switch shows the stored state
+        });
+        card.addView(toggle);
+        if (noted) {
+            TextView explanation = new TextView(this); explanation.setText(note); Epaper.text(explanation, 18, false); explanation.setPadding(0, dp(8), 0, 0); card.addView(explanation);
+        }
+        TextView count = new TextView(this);
+        int n = coordinator.filterSize;
+        count.setText(getResources().getQuantityString(R.plurals.filter_hosts_blocked, n, n)); Epaper.text(count, 18, false); count.setPadding(0, dp(8), 0, 0);
+        card.addView(count);
+        content.addView(card);
+        if (kind == FilterState.Kind.NOT_ALLOWED) button(R.string.filter_resume, this::resumeFilter);
+    }
+    private void sectionButton(Overview o, Overview.Group group, int label) {
+        int count = o.sections().get(group).size();
+        boolean open = openSection == group;
+        Button b = new Button(this);
+        b.setText(getString(open ? R.string.section_open : R.string.section_closed, getString(label), count));
+        Epaper.button(b, 8);
+        b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        b.setOnClickListener(v -> { openSection = open ? null : group; sectionPage = 0; rendered = ""; changed(); });
+        content.addView(b);
+        if (!open) return;
+        java.util.List<Overview.Entry> entries = o.sections().get(group);
+        if (entries.isEmpty()) { text(R.string.section_empty); return; }
+        int from = sectionPage * PAGE, to = Math.min(entries.size(), from + PAGE);
+        StringBuilder body = new StringBuilder();
+        for (Overview.Entry e : entries.subList(from, to)) {
+            if (body.length() > 0) body.append('\n');
+            String result = Overview.NOT_MEASURABLE.equals(e.result()) ? getString(R.string.not_measurable) : e.result();
+            body.append(getString(R.string.entry_line, e.host(), result));
+        }
+        TextView list = new TextView(this); list.setText(body); Epaper.text(list, 17, false); list.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        list.setPadding(0, dp(8), 0, dp(8)); content.addView(list);
+        if (sectionPage > 0) button(R.string.page_previous, () -> { sectionPage--; rendered = ""; changed(); });
+        if (to < entries.size()) button(R.string.page_next, () -> { sectionPage++; rendered = ""; changed(); });
+    }
+    /** Overview C: the filter card, libreboox's verdict on the last measurement, problems by name, folded lists. */
+    private void connections() {
+        FilterState.Kind kind = filterKind();
+        filterCard(kind);
+        JSONObject response = coordinator.probeResponse;
+        if (response == null) {
+            text(R.string.connections_not_checked);
+            button(R.string.check_now, coordinator::checkConnections);
+            return;
+        }
+        Overview o = Overview.from(response, kind, coordinator.probeAt, this::filterProblem);
+        TextView verdict = new TextView(this); verdict.setText(o.allGood() ? R.string.verdict_ok : R.string.verdict_problems);
+        Epaper.text(verdict, 22, true); verdict.setPadding(0, dp(24), 0, dp(4)); content.addView(verdict);
+        String when = android.text.format.DateUtils.formatDateTime(this, o.checkedAt(), android.text.format.DateUtils.isToday(o.checkedAt())
+            ? android.text.format.DateUtils.FORMAT_SHOW_TIME : android.text.format.DateUtils.FORMAT_SHOW_TIME | android.text.format.DateUtils.FORMAT_SHOW_DATE);
+        text(getString(android.text.format.DateUtils.isToday(o.checkedAt()) ? R.string.connections_checked_today : R.string.connections_checked_at, when));
+        button(R.string.check_again, coordinator::checkConnections);
+        TextView head = new TextView(this); head.setText(R.string.problems_heading); Epaper.text(head, 20, true); head.setPadding(0, dp(16), 0, dp(4)); content.addView(head);
+        if (o.problems().isEmpty()) text(R.string.problems_none);
+        for (String problem : o.problems()) text(getString(R.string.problem_line, problem));
+        sectionButton(o, Overview.Group.BLOCKED, R.string.section_blocked);
+        sectionButton(o, Overview.Group.LIBREBOOX, R.string.section_libreboox);
+        sectionButton(o, Overview.Group.CUSTOM, R.string.section_custom);
+        sectionButton(o, Overview.Group.NOT_FILTERED, R.string.section_not_filtered);
     }
 }

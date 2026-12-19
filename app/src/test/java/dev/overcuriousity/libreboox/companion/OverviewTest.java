@@ -1,0 +1,99 @@
+package dev.overcuriousity.libreboox.companion;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class OverviewTest {
+    private static JSONObject line(String state, String item, String result, String group) throws Exception {
+        JSONObject l = new JSONObject().put("state", state).put("item", item).put("result", result).put("text", item + ": " + result);
+        if (group != null) l.put("group", group);
+        return l;
+    }
+
+    private static JSONObject response(String verdict, JSONObject... lines) throws Exception {
+        JSONObject r = new JSONObject().put("rows", new JSONArray().put(new JSONObject().put("id", "r").put("lines", new JSONArray(Arrays.asList(lines)))))
+            .put("notMeasured", new JSONArray().put("59.41.197.202").put("119.23.143.188"));
+        if (verdict != null) r.put("verdict", verdict);
+        return r;
+    }
+
+    private static List<String> hosts(List<Overview.Entry> entries) {
+        List<String> out = new ArrayList<>();
+        for (Overview.Entry e : entries) out.add(e.host());
+        return out;
+    }
+
+    @Test public void verdictOkWhenNoProblems() throws Exception {
+        Overview o = Overview.from(response("ok", line("ok", "a.boox.com", "DNS → 0.0.0.0", "blocked")), FilterState.Kind.ON, 5);
+        assertTrue(o.allGood());
+        assertTrue(o.problems().isEmpty());
+    }
+
+    @Test public void problemsNamedHostAndResult() throws Exception {
+        Overview o = Overview.from(response("problems", line("warn", "index1.boox.com", "open (47.88.4.191)", "problem")), FilterState.Kind.ON, 5);
+        assertFalse(o.allGood());
+        assertEquals(List.of("index1.boox.com reachable (47.88.4.191)"), o.problems());
+        assertTrue(o.sections().get(Overview.Group.BLOCKED).isEmpty());
+    }
+
+    @Test public void filterOffIsAProblem() throws Exception {
+        JSONObject ok = response("ok");
+        for (FilterState.Kind k : new FilterState.Kind[] {FilterState.Kind.OFF, FilterState.Kind.NOT_ALLOWED, FilterState.Kind.NO_LIST}) {
+            Overview o = Overview.from(ok, k, 5);
+            assertFalse(k.toString(), o.allGood());
+            assertEquals(1, o.problems().size());
+            assertTrue(o.problems().get(0), o.problems().get(0).contains("listed hosts may be reachable"));
+        }
+        assertEquals("Filter is off — listed hosts may be reachable", Overview.from(ok, FilterState.Kind.OFF, 5).problems().get(0));
+    }
+
+    @Test public void pausedIsNotAProblem() throws Exception {
+        assertTrue(Overview.from(response("ok"), FilterState.Kind.PAUSED_OTHER_VPN, 5).allGood());
+        assertTrue(Overview.from(response("ok"), FilterState.Kind.STARTING, 5).allGood());
+    }
+
+    @Test public void sectionsCountedAndOrdered() throws Exception {
+        Overview o = Overview.from(response("ok",
+            line("ok", "a.boox.com", "DNS → 0.0.0.0", "blocked"),
+            line("ok", "b.boox.com", "DNS → 0.0.0.0", "blocked"),
+            line("ok", "onyxHostBaseUrl", "libreboox", "libreboox"),
+            line("ok", "ads.example.com", "DNS → 0.0.0.0", "custom"),
+            line("info", "data.boox.com", "open (1.2.3.4)", "not_filtered"),
+            line("info", "private_dns_mode", "off", "info")), FilterState.Kind.ON, 5);
+        assertEquals(List.of(Overview.Group.BLOCKED, Overview.Group.LIBREBOOX, Overview.Group.CUSTOM, Overview.Group.NOT_FILTERED),
+            new ArrayList<>(o.sections().keySet()));
+        assertEquals(List.of("a.boox.com", "b.boox.com"), hosts(o.sections().get(Overview.Group.BLOCKED)));
+        assertEquals("DNS → 0.0.0.0", o.sections().get(Overview.Group.BLOCKED).get(0).result());
+        assertEquals(1, o.sections().get(Overview.Group.LIBREBOOX).size());
+        assertEquals(1, o.sections().get(Overview.Group.CUSTOM).size());
+        assertEquals(1 + 2, o.sections().get(Overview.Group.NOT_FILTERED).size());
+    }
+
+    @Test public void notMeasuredIpsInNotFiltered() throws Exception {
+        Overview o = Overview.from(response("ok"), FilterState.Kind.ON, 5);
+        List<Overview.Entry> nf = o.sections().get(Overview.Group.NOT_FILTERED);
+        assertEquals(List.of("59.41.197.202", "119.23.143.188"), hosts(nf));
+        assertEquals("not measurable by DNS", nf.get(0).result());
+    }
+
+    @Test public void oldServerWithoutGroupsStillShows() throws Exception {
+        Overview o = Overview.from(response(null,
+            line("warn", "index1.boox.com", "open (47.88.4.191)", null),
+            line("fail", "private_dns_mode", "hostname", null),
+            line("ok", "a.boox.com", "DNS → 0.0.0.0", null)), FilterState.Kind.ON, 5);
+        assertEquals(2, o.problems().size());
+        assertEquals("index1.boox.com reachable (47.88.4.191)", o.problems().get(0));
+        assertFalse(o.allGood());
+        assertEquals(List.of("a.boox.com"), hosts(o.sections().get(Overview.Group.NOT_FILTERED)).subList(0, 1));
+        // no rows and no notMeasured at all: no crash
+        assertTrue(Overview.from(new JSONObject(), FilterState.Kind.ON, 5).allGood());
+    }
+}

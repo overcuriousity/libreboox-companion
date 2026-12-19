@@ -34,8 +34,12 @@ final class Coordinator {
     /** A provision failure, kept until the app shows it: the setup page sends the owner here to read it. */
     private static final String LAST_FAILURE = "last-failure";
     private volatile boolean failureKept;
-    /** libreboox's judged rows from the last Check connections; null before one. */
-    JSONArray connectionRows;
+    /** libreboox's whole answer to the last Check connections (rows, verdict, notMeasured); null before one. */
+    volatile JSONObject probeResponse;
+    /** When that answer arrived, epoch millis. */
+    volatile long probeAt;
+    /** How many hosts the stored filter list blocks; 0 without a list. */
+    volatile int filterSize;
     /** The notes app's count at the last open or Check connections; null when it could not be read. */
     volatile NoteCount notes;
     volatile boolean notesCounted;
@@ -81,6 +85,10 @@ final class Coordinator {
             try { connection = new ConnectionState(controller.localStatus()); }
             catch (Exception ignored) { connection = new ConnectionState(new JSONObject()); }
         }
+        try {
+            JSONObject stored = new PrivateState(context).read(DnsFilterService.LIST_KEY);
+            filterSize = stored == null ? 0 : FilterList.fromJson(stored).size();
+        } catch (Exception e) { filterSize = 0; }
         try { filterHint = FilterControl.state(context).hintPending(); } catch (Exception e) { filterHint = false; }
         try { usbDebugging = UsbDebugging.notice(UsbDebuggingSwitch.device(context, controller.state)); }
         catch (Exception e) { usbDebugging = UsbDebugging.Notice.NONE; }
@@ -245,7 +253,9 @@ final class Coordinator {
             String host = java.net.URI.create(base).getHost();
             JSONObject report = ConnectionProbe.measure(reference, host, cluster, settings, System.currentTimeMillis(),
                 ConnectionProbe.SYSTEM_RESOLVER, ConnectionProbe.SOCKET);
-            connectionRows = ServerClient.probe(base, token, report).getJSONArray("rows");
+            JSONObject answer = ServerClient.probe(base, token, report);
+            answer.getJSONArray("rows"); // an unreadable answer is a failure, not an empty page
+            probeResponse = answer; probeAt = System.currentTimeMillis();
             countNotes(true);
             refreshFilterList();
             message = "";
@@ -265,18 +275,6 @@ final class Coordinator {
             String token = profile == null ? "" : profile.optString("companionToken");
             if (!base.isEmpty() && !token.isEmpty()) ServerClient.notes(base, token, NoteCount.body(notes, System.currentTimeMillis()));
         } catch (Exception ignored) { }
-    }
-    /** The block list as shown on Check connections; null before it was loaded. */
-    java.util.List<String> blockHosts;
-    /** Loads libreboox's block list; read-only, nothing changes on the tablet. */
-    void loadBlockList() {
-        run(R.string.progress_checking_server, () -> {
-            JSONObject profile = controller.state.read("profile");
-            String base = profile == null ? "" : profile.optString("serverURL");
-            String token = profile == null ? "" : profile.optString("companionToken");
-            if (base.isEmpty() || token.isEmpty()) throw new UserError(R.string.error_enroll_this_device_first);
-            blockHosts = BlockList.parse(ServerClient.blocklist(base));
-        });
     }
     private String error(Exception e) {
         Throwable cause = e;
