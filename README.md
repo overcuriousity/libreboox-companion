@@ -40,11 +40,15 @@ libreboox's block list plus the owner's custom entries (edited in libreboox's we
 from `GET /api/v1/companion/filter`; an older libreboox without that route gives the public
 `/blocklist.txt` only.
 
-- The filter is off after USB setup. The home screen and the Check connections page (also the
-  overview: verdict, problems by name, folded sections) both show the same panel: a status line
-  ("BOOX filter: off", "on — N hosts blocked", "paused — another VPN is active", ...) and one button
-  that says what it does (**Turn BOOX filter on** / **Turn BOOX filter off** / **Allow and turn
-  on**). While it is not on, the count reads "N hosts on the list".
+- The filter is off after USB setup. The home screen (whenever the tablet is enrolled, connected or
+  not, and whenever the filter is turned on) and the Check connections page (also the overview:
+  verdict, problems by name, folded sections) show the same panel: a status line ("BOOX filter:
+  off", "on — N hosts blocked", "paused — another VPN is active", ...) and one button that says what
+  it does (**Turn BOOX filter on** / **Turn BOOX filter off** / **Allow and turn on**). While it is
+  not on, the count reads "N hosts on the list".
+- Turning it on fetches the list; offline it uses the stored list. Without a stored list the panel
+  reads "BOOX filter: on, waiting for the block list" and offers **Get block list now**; the list is
+  otherwise fetched only while the app is open and libreboox is reachable.
 - It needs Android's VPN permission: USB setup grants it (appops `ACTIVATE_VPN`), otherwise
   Android's one-time dialog appears via **Allow and turn on** (not while another VPN is up).
 - Another VPN (e.g. WireGuard) takes the slot: the panel shows "BOOX filter: paused — another VPN

@@ -214,7 +214,8 @@ final class Coordinator {
      */
     void setFilter(boolean on) {
         run(R.string.progress_checking_server, () -> {
-            if (on) refreshFilterList();
+            // Offline, turning on uses the stored list; without one it says so (the panel then waits for the list).
+            if (on && !refreshFilterList()) message = text(R.string.filter_list_not_fetched);
             FilterControl.setSwitch(context, on);
         });
     }

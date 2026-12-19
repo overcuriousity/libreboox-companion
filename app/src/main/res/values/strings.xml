@@ -183,7 +183,7 @@
     </plurals>
     <string name="filter_status_paused">BOOX filter: paused — another VPN is active</string>
     <string name="filter_status_not_allowed">BOOX filter: needs Android\'s permission</string>
-    <string name="filter_status_no_list">BOOX filter: no block list yet</string>
+    <string name="filter_status_no_list">BOOX filter: on, waiting for the block list</string>
     <plurals name="filter_hosts_on_list">
         <item quantity="one">%d host on the list</item>
         <item quantity="other">%d hosts on the list</item>
@@ -191,7 +191,10 @@
     <string name="filter_note_off">Blocks BOOX\'s tracking and test servers on this tablet. Android shows it as a VPN; it carries only name lookups.</string>
     <string name="filter_note_paused">Android allows one VPN at a time. BOOX hosts are not blocked while the other VPN is connected; the BOOX filter turns back on by itself after it disconnects.</string>
     <string name="filter_note_not_allowed">The BOOX filter is turned on, but Android has not allowed it yet. Tap Allow and turn on, then confirm Android\'s dialog. The connection carries only name lookups.</string>
-    <string name="filter_note_no_list">The block list comes from libreboox, which has not answered yet. The BOOX filter starts by itself once libreboox is reachable; Turn BOOX filter on tries again now.</string>
+    <string name="filter_note_no_list">No block list is stored yet, so BOOX hosts are not blocked. The list comes from libreboox: open this app while libreboox is reachable, or tap Get block list now. The BOOX filter starts as soon as it has the list.</string>
+    <string name="filter_note_off_no_list">Blocks BOOX\'s tracking and test servers on this tablet. Android shows it as a VPN; it carries only name lookups. No block list is stored yet: turning it on fetches the list from libreboox.</string>
+    <string name="filter_get_list">Get block list now</string>
+    <string name="filter_list_not_fetched">The block list could not be fetched: libreboox is not reachable.</string>
     <string name="filter_turn_on">Turn BOOX filter on</string>
     <string name="filter_turn_off">Turn BOOX filter off</string>
     <string name="filter_allow">Allow and turn on</string>

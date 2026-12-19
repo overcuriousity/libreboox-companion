@@ -184,7 +184,7 @@
     </plurals>
     <string name="filter_status_paused">Filtro BOOX: en pausa — hay otra VPN activa</string>
     <string name="filter_status_not_allowed">Filtro BOOX: necesita el permiso de Android</string>
-    <string name="filter_status_no_list">Filtro BOOX: aún no hay lista de bloqueo</string>
+    <string name="filter_status_no_list">Filtro BOOX: activado, esperando la lista de bloqueo</string>
     <plurals name="filter_hosts_on_list">
         <item quantity="one">%d host en la lista</item>
         <item quantity="many">%d hosts en la lista</item>
@@ -193,7 +193,10 @@
     <string name="filter_note_off">Bloquea los servidores de seguimiento y de prueba de BOOX en esta tableta. Android lo muestra como una VPN; solo transporta consultas de nombres.</string>
     <string name="filter_note_paused">Android permite una sola VPN a la vez. Los hosts de BOOX no se bloquean mientras la otra VPN esté conectada; el filtro BOOX se vuelve a activar solo cuando se desconecte.</string>
     <string name="filter_note_not_allowed">El filtro BOOX está activado, pero Android aún no lo ha permitido. Toca Permitir y activar y confirma el diálogo de Android. La conexión solo transporta consultas de nombres.</string>
-    <string name="filter_note_no_list">La lista de bloqueo viene de libreboox, que aún no ha respondido. El filtro BOOX se inicia solo en cuanto libreboox sea accesible; Activar filtro BOOX lo vuelve a intentar ahora.</string>
+    <string name="filter_note_no_list">Aún no hay ninguna lista de bloqueo guardada, así que los hosts de BOOX no se bloquean. La lista viene de libreboox: abre esta aplicación mientras libreboox sea accesible o toca Obtener la lista de bloqueo ahora. El filtro BOOX se inicia en cuanto tiene la lista.</string>
+    <string name="filter_note_off_no_list">Bloquea los servidores de seguimiento y de prueba de BOOX en esta tableta. Android lo muestra como una VPN; solo transporta consultas de nombres. Aún no hay ninguna lista de bloqueo guardada: al activarlo se obtiene la lista de libreboox.</string>
+    <string name="filter_get_list">Obtener la lista de bloqueo ahora</string>
+    <string name="filter_list_not_fetched">No se pudo obtener la lista de bloqueo: libreboox no es accesible.</string>
     <string name="filter_turn_on">Activar filtro BOOX</string>
     <string name="filter_turn_off">Desactivar filtro BOOX</string>
     <string name="filter_allow">Permitir y activar</string>

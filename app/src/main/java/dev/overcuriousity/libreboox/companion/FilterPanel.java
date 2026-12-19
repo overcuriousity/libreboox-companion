@@ -15,17 +15,27 @@ final class FilterPanel {
     enum Count { BLOCKED, ON_THE_LIST, NONE }
 
     /**
-     * Off and "no list" offer to turn on (the latter fetches the list again); a running, starting or
-     * paused filter offers to turn off; a paused one never offers anything that would take the other
-     * VPN's slot. Missing permission asks Android (MainActivity keeps the other-VPN guard).
+     * Off offers to turn on (which fetches the list); a filter that is turned on (running, starting,
+     * paused or waiting for its list) offers to turn off; a paused one never offers anything that
+     * would take the other VPN's slot. Missing permission asks Android (MainActivity keeps the
+     * other-VPN guard).
      */
     static Action action(FilterState.Kind kind) {
         return switch (kind) {
-            case OFF, NO_LIST -> Action.TURN_ON;
-            case STARTING, ON, PAUSED_OTHER_VPN -> Action.TURN_OFF;
+            case OFF -> Action.TURN_ON;
+            case STARTING, ON, PAUSED_OTHER_VPN, NO_LIST -> Action.TURN_OFF;
             case NOT_ALLOWED -> Action.ALLOW;
         };
     }
+
+    /** Turned on but no list stored: a second button fetches it now. */
+    static boolean offersListFetch(FilterState.Kind kind) { return kind == FilterState.Kind.NO_LIST; }
+
+    /**
+     * Whether the panel is shown: whenever this tablet is enrolled (a profile is stored), whatever
+     * its connection, and whenever the filter is turned on, so it can always be seen and turned off.
+     */
+    static boolean shown(boolean hasProfile, FilterState.Kind kind) { return hasProfile || kind != FilterState.Kind.OFF; }
 
     static Count count(FilterState.Kind kind, int hosts) {
         if (hosts <= 0 || kind == FilterState.Kind.NO_LIST) return Count.NONE;
@@ -40,7 +50,7 @@ final class FilterPanel {
             case ON -> "BOOX filter: on — " + hostsBlocked(hosts);
             case PAUSED_OTHER_VPN -> "BOOX filter: paused — another VPN is active";
             case NOT_ALLOWED -> "BOOX filter: needs Android's permission";
-            case NO_LIST -> "BOOX filter: no block list yet";
+            case NO_LIST -> "BOOX filter: on, waiting for the block list";
         };
     }
 

@@ -121,10 +121,11 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         if (!coordinator.statusError.isEmpty()) text(coordinator.statusError);
         // Shown once: a failed Check connections may have put the same text in the operation line.
         if (!coordinator.endpointError.isEmpty() && !coordinator.endpointError.equals(coordinator.message)) text(coordinator.endpointError);
-        if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot) {
-            if (state.screen == ConnectionState.Screen.CONNECTED) filterPanel(filterKind());
+        // Shown whenever enrolled, connected or not: the filter works offline and must always be visible.
+        FilterState.Kind kind = filterKind();
+        if (FilterPanel.shown(state.snapshot.optBoolean("hasProfile"), kind)) filterPanel(kind);
+        if (state.screen != ConnectionState.Screen.SETUP && state.screen != ConnectionState.Screen.ENROLLED && !coordinator.serverForgot)
             button(R.string.check_connections, () -> navigate("connections"));
-        }
         if (state.canRestore || state.canEndSuspension) button(R.string.button_unenroll, 48, this::confirmUnenroll);
         small(getString(R.string.disclaimer));
     }
@@ -197,7 +198,7 @@ public final class MainActivity extends Activity implements Coordinator.Observer
         };
         TextView head = new TextView(this); head.setText(status); Epaper.text(head, 21, true); card.addView(head);
         int note = switch (kind) {
-            case OFF -> R.string.filter_note_off;
+            case OFF -> n > 0 ? R.string.filter_note_off : R.string.filter_note_off_no_list;
             case PAUSED_OTHER_VPN -> R.string.filter_note_paused;
             case NOT_ALLOWED -> R.string.filter_note_not_allowed;
             case NO_LIST -> R.string.filter_note_no_list;
@@ -224,6 +225,12 @@ public final class MainActivity extends Activity implements Coordinator.Observer
             rendered = ""; changed(); // until the operation ends the panel shows the stored state
         });
         card.addView(button);
+        if (FilterPanel.offersListFetch(kind)) {
+            Button fetch = new Button(this); fetch.setText(R.string.filter_get_list); Epaper.button(fetch, 8);
+            fetch.setEnabled(!coordinator.busy());
+            fetch.setOnClickListener(v -> { if (coordinator.busy()) return; coordinator.setFilter(true); rendered = ""; changed(); });
+            card.addView(fetch);
+        }
         content.addView(card);
     }
     private void cardText(LinearLayout card, String value) {
