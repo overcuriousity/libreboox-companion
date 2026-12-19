@@ -115,6 +115,16 @@ public class FilterStateTest {
         assertEquals(FilterState.Kind.PAUSED_OTHER_VPN, s.kind());
     }
 
+    @Test public void endedPauseIsOff() throws Exception {
+        FilterState s = on(new Fake());
+        s.onRevoked();
+        s.onPauseEnded();
+        assertEquals(FilterState.Kind.OFF, s.kind());
+        FilterState running = on(new Fake());
+        running.onPauseEnded(); // only a pause ends
+        assertEquals(FilterState.Kind.ON, running.kind());
+    }
+
     @Test public void hintPendingUntilSwitchedOnOnce() throws Exception {
         Fake store = new Fake();
         FilterState s = new FilterState(store);

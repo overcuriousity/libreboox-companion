@@ -73,6 +73,9 @@ final class FilterState {
         return true;
     }
 
+    /** A pause ended without resuming (no other VPN ever showed up): shown as OFF. */
+    synchronized void onPauseEnded() { if (reported == Kind.PAUSED_OTHER_VPN) reported = Kind.OFF; }
+
     /** VpnService.prepare() wants the consent dialog; only the owner can give it, from the app. */
     synchronized void onPermissionMissing() { if (on) reported = Kind.NOT_ALLOWED; }
 
@@ -89,6 +92,9 @@ final class FilterState {
         store.write(new JSONObject().put("on", on).put("hintDone", true));
         hintDone = true;
     }
+
+    /** True when a block list is stored. */
+    synchronized boolean listStored() { return hasList(); }
 
     private boolean hasList() {
         try {
