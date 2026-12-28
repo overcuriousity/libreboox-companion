@@ -3,9 +3,16 @@ package dev.overcuriousity.libreboox.companion;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
-/** Forwards one query to the underlying network's DNS servers; SERVFAIL when none answers within {@link #TIMEOUT_MS}. */
+/**
+ * Forwards one query to the underlying network; SERVFAIL when no answer comes within {@link #TIMEOUT_MS}.
+ * Android's own resolver for that network is asked first, so a name gets the answer it would get
+ * without the filter (same server choice, same Private DNS); the network's DNS servers are asked
+ * directly only when that resolver cannot be used.
+ */
 final class DnsForwarder {
     static final int TIMEOUT_MS = 3000;
     private static final int MAX_SERVERS = 3;
@@ -32,25 +39,58 @@ final class DnsForwarder {
         }
     }
 
-    private final UpstreamDns upstream;
-    private final SocketFactory sockets;
-    private final LongSupplier clockMs;
-
-    DnsForwarder(UpstreamDns upstream, SocketFactory sockets) {
-        this(upstream, sockets, () -> System.nanoTime() / 1_000_000);
+    /** Android's resolver, asked on one given network. */
+    interface NetworkResolver {
+        /** The answer, or null when none came within timeoutMs; IOException when the resolver cannot be used. */
+        byte[] query(Object network, byte[] query, int timeoutMs) throws IOException;
     }
 
-    DnsForwarder(UpstreamDns upstream, SocketFactory sockets, LongSupplier clockMs) {
+    private final UpstreamDns upstream;
+    private final NetworkResolver resolver;
+    private final SocketFactory sockets;
+    private final LongSupplier clockMs;
+    /** Questions the resolver is working on, as "type name". */
+    private final Set<String> asking = ConcurrentHashMap.newKeySet();
+
+    DnsForwarder(UpstreamDns upstream, NetworkResolver resolver, SocketFactory sockets) {
+        this(upstream, resolver, sockets, () -> System.nanoTime() / 1_000_000);
+    }
+
+    DnsForwarder(UpstreamDns upstream, NetworkResolver resolver, SocketFactory sockets, LongSupplier clockMs) {
         this.upstream = upstream;
+        this.resolver = resolver;
         this.sockets = sockets;
         this.clockMs = clockMs;
     }
 
     /** The upstream answer, or SERVFAIL. Never throws for network trouble, never waits longer than TIMEOUT_MS in total. */
     byte[] answer(DnsMessage.Query q) {
+        long deadline = clockMs.getAsLong() + TIMEOUT_MS;
+        Object network = upstream.network();
+        String question = q.type() + " " + q.name();
+        // The same question again while the resolver works on it: should Android have sent the
+        // resolver's own lookup back into the tunnel, asking the servers directly ends the circle.
+        if (network != null && asking.add(question)) {
+            try {
+                byte[] r = resolver.query(network, q.raw(), TIMEOUT_MS);
+                if (r == null) return DnsMessage.servfail(q); // time is up
+                if (r.length >= 12) {
+                    r[0] = (byte) (q.id() >> 8); // the resolver may use an ID of its own
+                    r[1] = (byte) q.id();
+                    if (answers(q, r)) return r;
+                }
+            } catch (IOException e) {
+                // resolver not usable: ask the servers directly
+            } finally {
+                asking.remove(question);
+            }
+        }
+        return askServers(q, deadline);
+    }
+
+    private byte[] askServers(DnsMessage.Query q, long deadline) {
         List<InetAddress> servers = upstream.servers();
         if (servers.size() > MAX_SERVERS) servers = servers.subList(0, MAX_SERVERS);
-        long deadline = clockMs.getAsLong() + TIMEOUT_MS;
         for (int i = 0; i < servers.size(); i++) {
             long remaining = deadline - clockMs.getAsLong();
             if (remaining <= 0) break;

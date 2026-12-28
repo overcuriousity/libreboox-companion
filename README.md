@@ -35,7 +35,8 @@ release APK is unsigned; use the debug variant for qualification.
 
 An optional, DNS-only filter, shown in the app as the "BOOX filter". The app runs a local VpnService; only DNS lookups go through the
 tunnel (no default route, never always-on or lockdown). Names on the list, and their subdomains,
-get `0.0.0.0` / `::`; everything else is forwarded to the network's own DNS server. The list is
+get `0.0.0.0` / `::`; everything else is looked up on the network as without the filter (Android's
+own resolver, the network's DNS servers and search domains). The list is
 libreboox's block list plus the owner's custom entries (edited in libreboox's web app), fetched
 from `GET /api/v1/companion/filter`; an older libreboox without that route gives the public
 `/blocklist.txt` only.

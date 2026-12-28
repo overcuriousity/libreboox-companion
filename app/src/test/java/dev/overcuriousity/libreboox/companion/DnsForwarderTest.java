@@ -61,11 +61,14 @@ public class DnsForwarderTest {
         }
     }
 
+    /** Android's resolver refusing: the servers are asked directly. */
+    private static final DnsForwarder.NetworkResolver NO_RESOLVER = (network, query, timeoutMs) -> { throw new IOException("not usable"); };
+
     private static UpstreamDns upstream(InetAddress... servers) {
         UpstreamDns u = new UpstreamDns();
         if (servers.length > 0) {
             u.capabilities("wifi", false, true);
-            u.linkProperties("wifi", Arrays.asList(servers));
+            u.linkProperties("wifi", Arrays.asList(servers), null);
         }
         return u;
     }
@@ -75,7 +78,7 @@ public class DnsForwarderTest {
         DnsMessage.Query q = query(0x1234);
         f.reply(A, answerFor(q, 1));
         f.reply(B, answerFor(q, 2));
-        byte[] r = new DnsForwarder(upstream(A, B), f, () -> f.now).answer(q);
+        byte[] r = new DnsForwarder(upstream(A, B), NO_RESOLVER, f, () -> f.now).answer(q);
         assertArrayEquals(answerFor(q, 1), r);
         assertEquals(List.of(A), f.sentTo);
     }
@@ -84,7 +87,7 @@ public class DnsForwarderTest {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
         f.reply(B, answerFor(q, 2));
-        byte[] r = new DnsForwarder(upstream(A, B), f, () -> f.now).answer(q);
+        byte[] r = new DnsForwarder(upstream(A, B), NO_RESOLVER, f, () -> f.now).answer(q);
         assertArrayEquals(answerFor(q, 2), r);
         assertEquals(List.of(A, B), f.sentTo);
         assertTrue(f.now <= DnsForwarder.TIMEOUT_MS);
@@ -94,13 +97,13 @@ public class DnsForwarderTest {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
         f.reply(A, answerFor(query(8), 9), answerFor(q, 1));
-        assertArrayEquals(answerFor(q, 1), new DnsForwarder(upstream(A), f, () -> f.now).answer(q));
+        assertArrayEquals(answerFor(q, 1), new DnsForwarder(upstream(A), NO_RESOLVER, f, () -> f.now).answer(q));
     }
 
     @Test public void timeoutAnswersServfail() {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
-        byte[] r = new DnsForwarder(upstream(A, B), f, () -> f.now).answer(q);
+        byte[] r = new DnsForwarder(upstream(A, B), NO_RESOLVER, f, () -> f.now).answer(q);
         assertArrayEquals(DnsMessage.servfail(q), r);
         assertTrue("waited " + f.now, f.now <= DnsForwarder.TIMEOUT_MS);
         assertEquals(List.of(A, B), f.sentTo);
@@ -120,7 +123,7 @@ public class DnsForwarderTest {
             @Override public void close() {}
         };
         long start = System.nanoTime();
-        byte[] r = new DnsForwarder(upstream(A, B), silent).answer(q);
+        byte[] r = new DnsForwarder(upstream(A, B), NO_RESOLVER, silent).answer(q);
         long ms = (System.nanoTime() - start) / 1_000_000;
         assertArrayEquals(DnsMessage.servfail(q), r);
         assertTrue("took " + ms + " ms", ms <= DnsForwarder.TIMEOUT_MS + 200);
@@ -141,7 +144,7 @@ public class DnsForwarderTest {
                 @Override public void close() {}
             };
         };
-        assertArrayEquals(answerFor(q, 2), new DnsForwarder(upstream(A, B), failingA, () -> f.now).answer(q));
+        assertArrayEquals(answerFor(q, 2), new DnsForwarder(upstream(A, B), NO_RESOLVER, failingA, () -> f.now).answer(q));
     }
 
     private static byte[] truncated(DnsMessage.Query q) {
@@ -172,7 +175,7 @@ public class DnsForwarderTest {
         System.arraycopy(answerFor(q, 3), 0, full, 0, answerFor(q, 3).length);
         List<Integer> timeouts = new ArrayList<>();
         List<InetAddress> servers = new ArrayList<>();
-        byte[] r = new DnsForwarder(upstream(A, B), withTcp(f, full, 20, timeouts, servers), () -> f.now).answer(q);
+        byte[] r = new DnsForwarder(upstream(A, B), NO_RESOLVER, withTcp(f, full, 20, timeouts, servers), () -> f.now).answer(q);
         assertArrayEquals(full, r);
         assertEquals(List.of(A), servers); // same server that sent the truncated answer
         assertEquals(List.of(A), f.sentTo);
@@ -184,7 +187,7 @@ public class DnsForwarderTest {
         f.reply(A, truncated(q));
         List<Integer> timeouts = new ArrayList<>();
         List<InetAddress> servers = new ArrayList<>();
-        byte[] r = new DnsForwarder(upstream(A, B), withTcp(f, null, 0, timeouts, servers), () -> f.now).answer(q);
+        byte[] r = new DnsForwarder(upstream(A, B), NO_RESOLVER, withTcp(f, null, 0, timeouts, servers), () -> f.now).answer(q);
         // TCP silent: the truncated UDP answer is what the client gets, within the total budget
         assertArrayEquals(truncated(q), r);
         assertEquals(1, timeouts.size());
@@ -196,7 +199,7 @@ public class DnsForwarderTest {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
         f.reply(A, truncated(q));
-        byte[] r = new DnsForwarder(upstream(A), withTcp(f, answerFor(query(8), 1), 5, new ArrayList<>(), new ArrayList<>()), () -> f.now).answer(q);
+        byte[] r = new DnsForwarder(upstream(A), NO_RESOLVER, withTcp(f, answerFor(query(8), 1), 5, new ArrayList<>(), new ArrayList<>()), () -> f.now).answer(q);
         assertArrayEquals(truncated(q), r);
     }
 
@@ -204,14 +207,59 @@ public class DnsForwarderTest {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
         f.reply(A, truncated(q));
-        assertArrayEquals(truncated(q), new DnsForwarder(upstream(A), f, () -> f.now).answer(q));
+        assertArrayEquals(truncated(q), new DnsForwarder(upstream(A), NO_RESOLVER, f, () -> f.now).answer(q));
     }
 
     @Test public void noUpstreamAnswersServfail() {
         Fake f = new Fake();
         DnsMessage.Query q = query(7);
-        assertArrayEquals(DnsMessage.servfail(q), new DnsForwarder(upstream(), f, () -> f.now).answer(q));
+        assertArrayEquals(DnsMessage.servfail(q), new DnsForwarder(upstream(), NO_RESOLVER, f, () -> f.now).answer(q));
         assertTrue(f.sentTo.isEmpty());
         assertEquals(0, f.now);
+    }
+
+    @Test public void androidsResolverAnswersFirst() {
+        Fake f = new Fake();
+        DnsMessage.Query q = query(0x1234);
+        byte[] fromAndroid = answerFor(q, 7);
+        fromAndroid[0] = 0; // the resolver's own ID
+        fromAndroid[1] = 0;
+        List<Object> asked = new ArrayList<>();
+        byte[] r = new DnsForwarder(upstream(A), (network, query, timeoutMs) -> {
+            asked.add(network);
+            assertArrayEquals(q.raw(), query);
+            assertEquals(DnsForwarder.TIMEOUT_MS, timeoutMs);
+            return fromAndroid;
+        }, f, () -> f.now).answer(q);
+        assertArrayEquals(answerFor(q, 7), r);
+        assertEquals(List.of("wifi"), asked);
+        assertTrue(f.sentTo.isEmpty());
+    }
+
+    @Test public void resolverTimeoutAnswersServfail() {
+        Fake f = new Fake();
+        DnsMessage.Query q = query(5);
+        byte[] r = new DnsForwarder(upstream(A), (network, query, timeoutMs) -> null, f, () -> f.now).answer(q);
+        assertArrayEquals(DnsMessage.servfail(q), r);
+        assertTrue(f.sentTo.isEmpty());
+    }
+
+    @Test public void lookupComingBackIntoTheTunnelGoesToTheServers() {
+        Fake f = new Fake();
+        DnsMessage.Query outer = query(1), looped = query(2);
+        f.reply(A, answerFor(looped, 3));
+        DnsForwarder[] fw = new DnsForwarder[1];
+        int[] calls = {0};
+        fw[0] = new DnsForwarder(upstream(A), (network, query, timeoutMs) -> {
+            calls[0]++;
+            return fw[0].answer(looped);
+        }, f, () -> f.now);
+        assertArrayEquals(answerFor(outer, 3), fw[0].answer(outer));
+        assertEquals(1, calls[0]);
+        assertEquals(List.of(A), f.sentTo);
+        // finished: the next lookup asks the resolver again
+        f.reply(A, answerFor(looped, 4));
+        fw[0].answer(outer);
+        assertEquals(2, calls[0]);
     }
 }
