@@ -5,6 +5,9 @@ The companion ships only inside libreboox's release bundle; its version is the a
 
 ## [Unreleased]
 
+### Fixed
+- Names that exist only on your own network open with the BOOX filter on. The filter now passes on the Wi-Fi's search domain, so short names (`nas` for `nas.home.lan`) work, and follows it when the Wi-Fi changes. Names it does not block are looked up by Android's own resolver for that Wi-Fi, which chooses the DNS server as it does without the filter; the filter asks the network's DNS servers itself only when that resolver cannot be used.
+
 ## [0.5.3] - 2026-12-19
 
 ### Fixed

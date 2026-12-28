@@ -3,12 +3,14 @@ package dev.overcuriousity.libreboox.companion;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
+import android.net.DnsResolver;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.VpnService;
 import android.os.Binder;
+import android.os.CancellationSignal;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
@@ -24,17 +26,22 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.json.JSONObject;
 
 /**
  * DNS-only VPN: the tunnel carries nothing but packets to the two virtual DNS addresses. Blocked
- * names are answered here, everything else goes to the underlying network's DNS servers through
- * protected sockets. If the loop dies the tunnel is closed and Android returns to normal DNS.
+ * names are answered here, everything else goes to the underlying network: through Android's own
+ * resolver for it, or else to its DNS servers through protected sockets. The tunnel carries that
+ * network's search domains, so short names work as without the filter. If the loop dies the tunnel is closed and Android returns to normal DNS.
  * Never always-on, never lockdown, no default route.
  */
 public final class DnsFilterService extends VpnService {
@@ -49,6 +56,7 @@ public final class DnsFilterService extends VpnService {
     private static final byte[] DNS6_BYTES = {(byte) 0xfd, 0x6c, 0x62, 0x72, 0x6f, 0x78, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
     private static final int MAX_IN_FLIGHT = 16;
     private static final int MTU = 1500;
+    private static final long UPSTREAM_WAIT_MS = 1000;
     private static final int MAX_UDP_ANSWER = 65535 - 48; // IPv6 header + UDP header
 
     /** Reports to {@link FilterState} (wired by {@link FilterControl}); called from service threads. */
@@ -70,6 +78,7 @@ public final class DnsFilterService extends VpnService {
     private final Object lock = new Object();
     private Thread worker;
     private ParcelFileDescriptor tun;
+    private List<String> tunDomains = List.of(); // the search domains tun was set up with
     private ConnectivityManager.NetworkCallback callback;
     private volatile FilterList list;
     private volatile String serverHost;
@@ -163,15 +172,10 @@ public final class DnsFilterService extends VpnService {
                 return;
             }
             if (!watchUpstream()) return; // stopped meanwhile
-            ParcelFileDescriptor fd = new Builder()
-                    .setSession(getString(R.string.app_name))
-                    .addAddress(ADDRESS4, 32).addAddress(ADDRESS6, 128)
-                    .addDnsServer(DNS4).addDnsServer(DNS6)
-                    .addRoute(DNS4, 32).addRoute(DNS6, 128)
-                    .setMtu(MTU)
-                    .setMetered(false) // inherit meteredness from Wi-Fi; a metered VPN would stop "Wi-Fi only" transfers
-                    .setBlocking(true)
-                    .establish();
+            upstream.await(UPSTREAM_WAIT_MS); // for the search domains; offline the tunnel starts without
+            List<String> domains = upstream.domains();
+            if (domains == null) domains = List.of();
+            ParcelFileDescriptor fd = tunnel(domains);
             if (fd == null) {
                 Log.w(TAG, "VPN not allowed");
                 tell(Listener::onNotAllowed);
@@ -180,10 +184,19 @@ public final class DnsFilterService extends VpnService {
             synchronized (lock) {
                 if (Thread.currentThread() != worker) { fd.close(); return; } // stopped meanwhile
                 tun = fd;
+                tunDomains = domains;
                 running = true;
             }
             tell(Listener::onStarted);
-            loop(fd, pool);
+            updateDomains(); // the network may have changed since
+            while (fd != null) {
+                try {
+                    loop(fd, pool);
+                } catch (IOException e) {
+                    if (!replaced(fd)) throw e;
+                }
+                fd = replaced(fd) ? currentTunnel() : null;
+            }
         } catch (Throwable e) {
             Log.w(TAG, "filter stopped: " + e.getClass().getSimpleName());
         } finally {
@@ -201,6 +214,54 @@ public final class DnsFilterService extends VpnService {
         }
     }
 
+    private ParcelFileDescriptor tunnel(List<String> domains) {
+        Builder b = new Builder()
+                .setSession(getString(R.string.app_name))
+                .addAddress(ADDRESS4, 32).addAddress(ADDRESS6, 128)
+                .addDnsServer(DNS4).addDnsServer(DNS6)
+                .addRoute(DNS4, 32).addRoute(DNS6, 128)
+                .setMtu(MTU)
+                .setMetered(false) // inherit meteredness from Wi-Fi; a metered VPN would stop "Wi-Fi only" transfers
+                .setBlocking(true);
+        for (String d : domains) b.addSearchDomain(d);
+        return b.establish();
+    }
+
+    /**
+     * Another Wi-Fi, other search domains: they are fixed when a tunnel is set up, so a new one
+     * replaces it. Android swaps the two without a gap; closing the old one moves the packet loop
+     * on. While no network is known the tunnel stays as it is.
+     */
+    private void updateDomains() {
+        synchronized (lock) {
+            List<String> domains = upstream.domains();
+            if (!running || tun == null || domains == null || domains.equals(tunDomains)) return;
+            ParcelFileDescriptor next;
+            try {
+                next = tunnel(domains);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "search domains not updated: " + e.getClass().getSimpleName());
+                return;
+            }
+            if (next == null) return; // VPN no longer allowed; onRevoke ends the filter
+            ParcelFileDescriptor old = tun;
+            tun = next;
+            tunDomains = domains;
+            try { old.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    /** True when fd is no longer this worker's tunnel because {@link #updateDomains} put another in its place. */
+    private boolean replaced(ParcelFileDescriptor fd) {
+        synchronized (lock) {
+            return Thread.currentThread() == worker && tun != null && tun != fd;
+        }
+    }
+
+    private ParcelFileDescriptor currentTunnel() {
+        synchronized (lock) { return tun; }
+    }
+
     private static void tell(java.util.function.Consumer<Listener> event) {
         Listener l = listener;
         if (l == null) return;
@@ -212,7 +273,7 @@ public final class DnsFilterService extends VpnService {
     }
 
     private void loop(ParcelFileDescriptor fd, ThreadPoolExecutor pool) throws IOException {
-        DnsForwarder forwarder = new DnsForwarder(upstream, new DnsForwarder.SocketFactory() {
+        DnsForwarder forwarder = new DnsForwarder(upstream, DnsFilterService::askAndroid, new DnsForwarder.SocketFactory() {
             @Override public DnsForwarder.Exchange open() throws IOException { return openProtected(); }
 
             @Override public byte[] exchangeTcp(byte[] query, InetAddress server, int timeoutMs) throws IOException {
@@ -273,6 +334,29 @@ public final class DnsFilterService extends VpnService {
             } catch (IOException e) {
                 Log.w(TAG, "write failed: " + e.getClass().getSimpleName()); // tunnel closing; the read loop ends
             }
+        }
+    }
+
+    /** Android's resolver on the given network, as an app without the filter would use it. */
+    private static byte[] askAndroid(Object network, byte[] query, int timeoutMs) throws IOException {
+        CompletableFuture<byte[]> result = new CompletableFuture<>();
+        CancellationSignal cancel = new CancellationSignal();
+        try {
+            DnsResolver.getInstance().rawQuery((Network) network, query, DnsResolver.FLAG_EMPTY, Runnable::run, cancel,
+                    new DnsResolver.Callback<byte[]>() {
+                        @Override public void onAnswer(byte[] answer, int rcode) { result.complete(answer); }
+                        @Override public void onError(DnsResolver.DnsException e) { result.completeExceptionally(e); }
+                    });
+            return result.get(Math.max(1, timeoutMs), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            cancel.cancel();
+            return null;
+        } catch (InterruptedException e) {
+            cancel.cancel();
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (ExecutionException | RuntimeException e) {
+            throw new IOException("Android's resolver failed", e);
         }
     }
 
@@ -358,13 +442,18 @@ public final class DnsFilterService extends VpnService {
             @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
                 upstream.capabilities(network, caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
                         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+                updateDomains();
             }
 
             @Override public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
-                upstream.linkProperties(network, lp.getDnsServers());
+                upstream.linkProperties(network, lp.getDnsServers(), lp.getDomains());
+                updateDomains();
             }
 
-            @Override public void onLost(Network network) { upstream.lost(network); }
+            @Override public void onLost(Network network) {
+                upstream.lost(network);
+                updateDomains();
+            }
         };
         synchronized (lock) {
             if (Thread.currentThread() != worker) return false;
